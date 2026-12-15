@@ -1,0 +1,20 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+# Runtime data (contains personal bills and user state)
+uploads/
+building_expenses/
+*.pkl
+llm_logs/
+data/
+
+# Secrets
+.env

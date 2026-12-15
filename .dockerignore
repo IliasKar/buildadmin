@@ -1,0 +1,21 @@
+# Secrets and runtime data must never end up in the image
+.env
+.env.*
+!.env.example
+data/
+uploads/
+building_expenses/
+llm_logs/
+*.pkl
+
+# Local environments and caches
+.venv/
+.git/
+**/__pycache__/
+*.py[oc]
+.pytest_cache/
+.ruff_cache/
+
+# Not needed to build or run
+docs/
+.kiro/

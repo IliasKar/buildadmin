@@ -1,0 +1,37 @@
+services:
+  buildadmin:
+    build:
+      context: .
+      target: runtime
+      args:
+        UID: ${BUILDADMIN_UID:-1000}
+        GID: ${BUILDADMIN_GID:-1000}
+    image: buildadmin:latest
+    container_name: buildadmin
+    # Same uid/gid as the owner of ./data (the data folders are owner-only)
+    user: "${BUILDADMIN_UID:-1000}:${BUILDADMIN_GID:-1000}"
+    # Shares the host network so that Ollama on localhost:11434 is reachable.
+    # The bot only makes outgoing connections and opens no port.
+    network_mode: host
+    init: true
+    restart: unless-stopped
+    # TELEGRAM_BOT_TOKEN and TELEGRAM_ALLOWED_IDS (and any optional setting) come from .env
+    env_file: .env
+    environment:
+      BUILDADMIN_DATA_DIR: /data
+      TZ: Europe/Athens
+    volumes:
+      - ./data:/data
+    # Hardening
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
