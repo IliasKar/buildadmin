@@ -142,36 +142,36 @@ Used in: `msg_confirmation`. The word `ok` stays in Latin letters in every langu
 | Chinese (Simplified) | ---<br>请核对上方提取的信息。<br>• 回复 ok 确认并保存。<br>• 自由文本更正，例如：我想把日期改为 11/11/2026<br>• 以列表形式完整更正：类型; 开具方; 日期; 金额 |
 
 ### A9. `saved_ok`
-Used in: `msg_saved_ok`. 
+Used in: `msg_saved_ok`. CHANGED, please review. It used to name the CSV file; it now names the month (`{month}`, for example 2026-11).
 
 | Language | Text |
 |---|---|
-| English | ✅ Data saved to {csv_name}<br><br>• {bill_type}, {issuer}, {issue_date}, {amount} |
-| Greek | ✅ Τα δεδομένα αποθηκεύτηκαν στο {csv_name}<br><br>• {bill_type}, {issuer}, {issue_date}, {amount} |
-| German | ✅ Daten in {csv_name} gespeichert<br><br>• {bill_type}, {issuer}, {issue_date}, {amount} |
-| French | ✅ Données enregistrées dans {csv_name}<br><br>• {bill_type}, {issuer}, {issue_date}, {amount} |
-| Italian | ✅ Dati salvati in {csv_name}<br><br>• {bill_type}, {issuer}, {issue_date}, {amount} |
-| Portuguese (Portugal) | ✅ Dados guardados em {csv_name}<br><br>• {bill_type}, {issuer}, {issue_date}, {amount} |
-| Spanish | ✅ Datos guardados en {csv_name}<br><br>• {bill_type}, {issuer}, {issue_date}, {amount} |
-| Hindi | ✅ डेटा {csv_name} में सहेजा गया<br><br>• {bill_type}, {issuer}, {issue_date}, {amount} |
-| Thai | ✅ บันทึกข้อมูลลงใน {csv_name} แล้ว<br><br>• {bill_type}, {issuer}, {issue_date}, {amount} |
-| Chinese (Simplified) | ✅ 数据已保存到 {csv_name}<br><br>• {bill_type}, {issuer}, {issue_date}, {amount} |
+| English | ✅ Data saved for {month}<br><br>• {bill_type}, {issuer}, {issue_date}, {amount} |
+| Greek | ✅ Τα δεδομένα αποθηκεύτηκαν για τον μήνα {month}<br><br>• {bill_type}, {issuer}, {issue_date}, {amount} |
+| German | ✅ Daten für {month} gespeichert<br><br>• {bill_type}, {issuer}, {issue_date}, {amount} |
+| French | ✅ Données enregistrées pour {month}<br><br>• {bill_type}, {issuer}, {issue_date}, {amount} |
+| Italian | ✅ Dati salvati per {month}<br><br>• {bill_type}, {issuer}, {issue_date}, {amount} |
+| Portuguese (Portugal) | ✅ Dados guardados para {month}<br><br>• {bill_type}, {issuer}, {issue_date}, {amount} |
+| Spanish | ✅ Datos guardados para {month}<br><br>• {bill_type}, {issuer}, {issue_date}, {amount} |
+| Hindi | ✅ {month} के लिए डेटा सहेजा गया<br><br>• {bill_type}, {issuer}, {issue_date}, {amount} |
+| Thai | ✅ บันทึกข้อมูลสำหรับ {month} แล้ว<br><br>• {bill_type}, {issuer}, {issue_date}, {amount} |
+| Chinese (Simplified) | ✅ 已保存 {month} 的数据<br><br>• {bill_type}, {issuer}, {issue_date}, {amount} |
 
 ### A10. `duplicate`
-Used in: `msg_duplicate`. 
+Used in: `msg_duplicate`. CHANGED, please review. It used to name the CSV file; it now names the month (`{month}`, for example 2026-11).
 
 | Language | Text |
 |---|---|
-| English | ⚠ This bill already exists in {csv_name} and was not saved again.<br><br>• {bill_type}, {issuer}, {issue_date}, {amount} |
-| Greek | ⚠ Αυτός ο λογαριασμός υπάρχει ήδη στο {csv_name} και δεν αποθηκεύτηκε ξανά.<br><br>• {bill_type}, {issuer}, {issue_date}, {amount} |
-| German | ⚠ Diese Rechnung ist bereits in {csv_name} vorhanden und wurde nicht erneut gespeichert.<br><br>• {bill_type}, {issuer}, {issue_date}, {amount} |
-| French | ⚠ Cette facture existe déjà dans {csv_name} et n'a pas été enregistrée à nouveau.<br><br>• {bill_type}, {issuer}, {issue_date}, {amount} |
-| Italian | ⚠ Questa fattura è già presente in {csv_name} e non è stata salvata di nuovo.<br><br>• {bill_type}, {issuer}, {issue_date}, {amount} |
-| Portuguese (Portugal) | ⚠ Esta fatura já existe em {csv_name} e não foi guardada novamente.<br><br>• {bill_type}, {issuer}, {issue_date}, {amount} |
-| Spanish | ⚠ Esta factura ya existe en {csv_name} y no se guardó de nuevo.<br><br>• {bill_type}, {issuer}, {issue_date}, {amount} |
-| Hindi | ⚠ यह बिल {csv_name} में पहले से मौजूद है और दोबारा नहीं सहेजा गया।<br><br>• {bill_type}, {issuer}, {issue_date}, {amount} |
-| Thai | ⚠ บิลนี้มีอยู่แล้วใน {csv_name} จึงไม่ได้บันทึกซ้ำ<br><br>• {bill_type}, {issuer}, {issue_date}, {amount} |
-| Chinese (Simplified) | ⚠ 该账单已存在于 {csv_name} 中，未重复保存。<br><br>• {bill_type}, {issuer}, {issue_date}, {amount} |
+| English | ⚠ This bill already exists for {month} and was not saved again.<br><br>• {bill_type}, {issuer}, {issue_date}, {amount} |
+| Greek | ⚠ Αυτός ο λογαριασμός υπάρχει ήδη για τον μήνα {month} και δεν αποθηκεύτηκε ξανά.<br><br>• {bill_type}, {issuer}, {issue_date}, {amount} |
+| German | ⚠ Diese Rechnung ist für {month} bereits vorhanden und wurde nicht erneut gespeichert.<br><br>• {bill_type}, {issuer}, {issue_date}, {amount} |
+| French | ⚠ Cette facture existe déjà pour {month} et n'a pas été enregistrée à nouveau.<br><br>• {bill_type}, {issuer}, {issue_date}, {amount} |
+| Italian | ⚠ Questa fattura è già presente per {month} e non è stata salvata di nuovo.<br><br>• {bill_type}, {issuer}, {issue_date}, {amount} |
+| Portuguese (Portugal) | ⚠ Esta fatura já existe para {month} e não foi guardada novamente.<br><br>• {bill_type}, {issuer}, {issue_date}, {amount} |
+| Spanish | ⚠ Esta factura ya existe para {month} y no se guardó de nuevo.<br><br>• {bill_type}, {issuer}, {issue_date}, {amount} |
+| Hindi | ⚠ यह बिल {month} के लिए पहले से मौजूद है और दोबारा नहीं सहेजा गया।<br><br>• {bill_type}, {issuer}, {issue_date}, {amount} |
+| Thai | ⚠ บิลนี้มีอยู่แล้วสำหรับ {month} จึงไม่ได้บันทึกซ้ำ<br><br>• {bill_type}, {issuer}, {issue_date}, {amount} |
+| Chinese (Simplified) | ⚠ {month} 已存在该账单，未重复保存。<br><br>• {bill_type}, {issuer}, {issue_date}, {amount} |
 
 ### A11. `validation_warning`
 Used in: `msg_validation_warning`. {problems} is a bullet list built from the validation messages (V1 to V5 below), one `• ` line each.
@@ -508,6 +508,150 @@ Used in: `UNAVAILABLE_TEXT`. Sent when the LLM is down, in the user's stored lan
 | Hindi | ⚠ सहायक अस्थायी रूप से उपलब्ध नहीं है। कृपया बाद में पुनः प्रयास करें। |
 | Thai | ⚠ ผู้ช่วยไม่พร้อมใช้งานชั่วคราว โปรดลองอีกครั้งภายหลัง |
 | Chinese (Simplified) | ⚠ 助手暂时不可用。请稍后再试。 |
+
+### A32. `manual_entry_instructions`
+Used in: `chat_reply`. NEW, please review. Sent when the administrator asks whether a bill can be typed in the chat instead of sent as a file. The two formats shown must work when copied, so the field labels are the ones from `bill_summary` (A7) and the bill type names are the ones from section B. `ok` stays in Latin letters.
+
+| Language | Text |
+|---|---|
+| English | ✍ Yes, you can type a bill here without a file. Send it in one message, in either of these ways:<br>• type; issuer; date; amount, for example:<br>water; ΕΥΔΑΠ; 2026-11-22; 25,00<br>• or on four lines, for example:<br>Bill type: water<br>Issuer: ΕΥΔΑΠ<br>Issue date: 2026-11-22<br>Amount: 25,00<br>I will show you what I understood, and you confirm it with ok. |
+| Greek | ✍ Ναι, μπορείτε να καταχωρίσετε έναν λογαριασμό γράφοντάς τον εδώ, χωρίς αρχείο. Στείλτε τον σε ένα μήνυμα με έναν από τους δύο τρόπους:<br>• τύπος; εκδότης; ημερομηνία; ποσό, για παράδειγμα:<br>νερό; ΕΥΔΑΠ; 2026-11-22; 25,00<br>• ή σε τέσσερις γραμμές, για παράδειγμα:<br>Τύπος λογαριασμού: νερό<br>Εκδότης: ΕΥΔΑΠ<br>Ημερομηνία έκδοσης: 2026-11-22<br>Ποσό: 25,00<br>Θα σας δείξω τι κατάλαβα και θα το επιβεβαιώσετε με ok. |
+| German | ✍ Ja, Sie können eine Rechnung hier ohne Datei eingeben. Senden Sie sie in einer Nachricht, auf eine dieser beiden Arten:<br>• Art; Aussteller; Datum; Betrag, zum Beispiel:<br>Wasser; ΕΥΔΑΠ; 2026-11-22; 25,00<br>• oder in vier Zeilen, zum Beispiel:<br>Rechnungsart: Wasser<br>Aussteller: ΕΥΔΑΠ<br>Ausstellungsdatum: 2026-11-22<br>Betrag: 25,00<br>Ich zeige Ihnen, was ich verstanden habe, und Sie bestätigen es mit ok. |
+| French | ✍ Oui, vous pouvez saisir une facture ici sans fichier. Envoyez-la en un seul message, de l'une de ces deux façons :<br>• type; émetteur; date; montant, par exemple :<br>eau; ΕΥΔΑΠ; 2026-11-22; 25,00<br>• ou sur quatre lignes, par exemple :<br>Type de facture : eau<br>Émetteur : ΕΥΔΑΠ<br>Date d'émission : 2026-11-22<br>Montant : 25,00<br>Je vous montrerai ce que j'ai compris, et vous le confirmerez avec ok. |
+| Italian | ✍ Sì, può inserire una fattura qui senza file. La invii in un solo messaggio, in uno di questi due modi:<br>• tipo; emittente; data; importo, ad esempio:<br>acqua; ΕΥΔΑΠ; 2026-11-22; 25,00<br>• oppure su quattro righe, ad esempio:<br>Tipo di fattura: acqua<br>Emittente: ΕΥΔΑΠ<br>Data di emissione: 2026-11-22<br>Importo: 25,00<br>Le mostrerò ciò che ho capito e potrà confermarlo con ok. |
+| Portuguese (Portugal) | ✍ Sim, pode registar uma fatura aqui sem ficheiro. Envie-a numa só mensagem, de uma destas duas formas:<br>• tipo; emitente; data; montante, por exemplo:<br>água; ΕΥΔΑΠ; 2026-11-22; 25,00<br>• ou em quatro linhas, por exemplo:<br>Tipo de fatura: água<br>Emitente: ΕΥΔΑΠ<br>Data de emissão: 2026-11-22<br>Montante: 25,00<br>Mostro-lhe o que percebi e confirma com ok. |
+| Spanish | ✍ Sí, puede introducir una factura aquí sin archivo. Envíela en un solo mensaje, de una de estas dos formas:<br>• tipo; emisor; fecha; importe, por ejemplo:<br>agua; ΕΥΔΑΠ; 2026-11-22; 25,00<br>• o en cuatro líneas, por ejemplo:<br>Tipo de factura: agua<br>Emisor: ΕΥΔΑΠ<br>Fecha de emisión: 2026-11-22<br>Importe: 25,00<br>Le mostraré lo que he entendido y usted lo confirma con ok. |
+| Hindi | ✍ हाँ, आप बिना फ़ाइल के यहीं बिल दर्ज कर सकते हैं। इसे एक ही संदेश में इन दो तरीकों में से किसी एक से भेजें:<br>• प्रकार; जारीकर्ता; तारीख़; राशि, उदाहरण:<br>पानी; ΕΥΔΑΠ; 2026-11-22; 25,00<br>• या चार पंक्तियों में, उदाहरण:<br>बिल का प्रकार: पानी<br>जारीकर्ता: ΕΥΔΑΠ<br>जारी करने की तारीख़: 2026-11-22<br>राशि: 25,00<br>मैं दिखाऊँगा कि मैंने क्या समझा, और आप ok लिखकर पुष्टि करें। |
+| Thai | ✍ ได้ คุณพิมพ์บิลที่นี่ได้โดยไม่ต้องส่งไฟล์ ส่งในข้อความเดียวด้วยวิธีใดวิธีหนึ่งต่อไปนี้:<br>• ประเภท; ผู้ออกบิล; วันที่; จำนวนเงิน เช่น:<br>น้ำประปา; ΕΥΔΑΠ; 2026-11-22; 25,00<br>• หรือเป็นสี่บรรทัด เช่น:<br>ประเภทบิล: น้ำประปา<br>ผู้ออกบิล: ΕΥΔΑΠ<br>วันที่ออกบิล: 2026-11-22<br>จำนวนเงิน: 25,00<br>ฉันจะแสดงสิ่งที่เข้าใจให้ดู แล้วคุณยืนยันด้วย ok |
+| Chinese (Simplified) | ✍ 可以，您无需文件，直接在这里输入账单即可。请用以下两种方式之一，在一条消息中发送：<br>• 类型; 开具方; 日期; 金额，例如：<br>水费; ΕΥΔΑΠ; 2026-11-22; 25,00<br>• 或分成四行，例如：<br>账单类型：水费<br>开具方：ΕΥΔΑΠ<br>开具日期：2026-11-22<br>金额：25,00<br>我会向您展示我理解的内容，您回复 ok 确认。 |
+
+### A33. `database_unavailable`
+Used in: `handlers`. Sent instead of 'saved' when the database cannot be reached; the bill stays pending. NEW, please review.
+
+| Language | Text |
+|---|---|
+| English | ⚠ The database is not available right now, so the bill was not saved. It is still waiting for your confirmation: reply ok to try again, or use /cancel to discard it. |
+| Greek | ⚠ Η βάση δεδομένων δεν είναι διαθέσιμη αυτή τη στιγμή, οπότε ο λογαριασμός δεν αποθηκεύτηκε. Περιμένει ακόμη την επιβεβαίωσή σας: απαντήστε ok για να δοκιμάσετε ξανά ή χρησιμοποιήστε /cancel για απόρριψη. |
+| German | ⚠ Die Datenbank ist im Moment nicht erreichbar, daher wurde die Rechnung nicht gespeichert. Sie wartet weiter auf Ihre Bestätigung: Antworten Sie mit ok, um es erneut zu versuchen, oder verwenden Sie /cancel zum Verwerfen. |
+| French | ⚠ La base de données n'est pas disponible pour le moment, la facture n'a donc pas été enregistrée. Elle attend toujours votre confirmation : répondez ok pour réessayer ou utilisez /cancel pour l'abandonner. |
+| Italian | ⚠ Il database non è disponibile al momento, quindi la fattura non è stata salvata. È ancora in attesa della sua conferma: risponda ok per riprovare oppure usi /cancel per scartarla. |
+| Portuguese (Portugal) | ⚠ A base de dados não está disponível neste momento, por isso a fatura não foi guardada. Continua a aguardar a sua confirmação: responda ok para tentar novamente ou utilize /cancel para a descartar. |
+| Spanish | ⚠ La base de datos no está disponible en este momento, por lo que la factura no se guardó. Sigue esperando su confirmación: responda ok para intentarlo de nuevo o use /cancel para descartarla. |
+| Hindi | ⚠ डेटाबेस अभी उपलब्ध नहीं है, इसलिए बिल सहेजा नहीं गया। वह अभी भी आपकी पुष्टि की प्रतीक्षा में है: दोबारा प्रयास करने के लिए ok लिखें, या हटाने के लिए /cancel का उपयोग करें। |
+| Thai | ⚠ ขณะนี้ฐานข้อมูลไม่พร้อมใช้งาน จึงยังไม่ได้บันทึกบิล บิลยังรอการยืนยันจากคุณอยู่: ตอบ ok เพื่อลองอีกครั้ง หรือใช้ /cancel เพื่อละทิ้ง |
+| Chinese (Simplified) | ⚠ 数据库目前不可用，因此账单尚未保存。它仍在等待您的确认：回复 ok 重试，或使用 /cancel 放弃。 |
+
+### A34. `query_failed`
+Used in: `handlers`. Sent when a question cannot be answered because the database cannot be reached. NEW, please review.
+
+| Language | Text |
+|---|---|
+| English | ⚠ The database is not available right now, so I cannot look up the bills. Please try again later. |
+| Greek | ⚠ Η βάση δεδομένων δεν είναι διαθέσιμη αυτή τη στιγμή, οπότε δεν μπορώ να αναζητήσω τους λογαριασμούς. Δοκιμάστε ξανά αργότερα. |
+| German | ⚠ Die Datenbank ist im Moment nicht erreichbar, daher kann ich die Rechnungen nicht abrufen. Bitte versuchen Sie es später erneut. |
+| French | ⚠ La base de données n'est pas disponible pour le moment, je ne peux donc pas consulter les factures. Veuillez réessayer plus tard. |
+| Italian | ⚠ Il database non è disponibile al momento, quindi non posso consultare le fatture. Riprovi più tardi. |
+| Portuguese (Portugal) | ⚠ A base de dados não está disponível neste momento, por isso não posso consultar as faturas. Tente novamente mais tarde. |
+| Spanish | ⚠ La base de datos no está disponible en este momento, por lo que no puedo consultar las facturas. Inténtelo de nuevo más tarde. |
+| Hindi | ⚠ डेटाबेस अभी उपलब्ध नहीं है, इसलिए मैं बिल नहीं देख सकता। कृपया बाद में पुनः प्रयास करें। |
+| Thai | ⚠ ขณะนี้ฐานข้อมูลไม่พร้อมใช้งาน จึงไม่สามารถค้นหาบิลได้ โปรดลองอีกครั้งภายหลัง |
+| Chinese (Simplified) | ⚠ 数据库目前不可用，因此我无法查询账单。请稍后再试。 |
+
+### A35. `query_not_understood`
+Used in: `handlers`. Sent when the model's data request is invalid or has no month. NEW, please review.
+
+| Language | Text |
+|---|---|
+| English | ⚠ I could not tell which month or which bills you mean. Please ask again with a month, for example: What are the bills of September? |
+| Greek | ⚠ Δεν κατάλαβα ποιον μήνα ή ποιους λογαριασμούς εννοείτε. Ρωτήστε ξανά αναφέροντας μήνα, για παράδειγμα: Ποιοι είναι οι λογαριασμοί του Σεπτεμβρίου; |
+| German | ⚠ Ich konnte nicht erkennen, welchen Monat oder welche Rechnungen Sie meinen. Bitte fragen Sie erneut mit einem Monat, zum Beispiel: Welche Rechnungen gibt es für September? |
+| French | ⚠ Je n'ai pas compris de quel mois ou de quelles factures il s'agit. Veuillez reformuler avec un mois, par exemple : Quelles sont les factures de septembre ? |
+| Italian | ⚠ Non ho capito di quale mese o di quali fatture si tratti. Riformuli la domanda indicando un mese, ad esempio: Quali sono le fatture di settembre? |
+| Portuguese (Portugal) | ⚠ Não percebi a que mês ou a que faturas se refere. Volte a perguntar indicando um mês, por exemplo: Quais são as faturas de setembro? |
+| Spanish | ⚠ No he entendido a qué mes o a qué facturas se refiere. Vuelva a preguntar indicando un mes, por ejemplo: ¿Cuáles son las facturas de septiembre? |
+| Hindi | ⚠ मैं समझ नहीं पाया कि आप किस महीने या किन बिलों की बात कर रहे हैं। कृपया महीने के साथ दोबारा पूछें, उदाहरण: सितंबर के बिल कौन से हैं? |
+| Thai | ⚠ ฉันไม่เข้าใจว่าคุณหมายถึงเดือนใดหรือบิลใด โปรดถามอีกครั้งโดยระบุเดือน เช่น: บิลของเดือนกันยายนมีอะไรบ้าง |
+| Chinese (Simplified) | ⚠ 我无法确定您指的是哪个月份或哪些账单。请带上月份再问一次，例如：九月的账单有哪些？ |
+
+### A36. `query_bills_title`
+Used in: `msg_query_result`. Title of a list of bills. `{month}` is YYYY-MM; `{filter}` is empty or ` (water)` with the translated bill type name. NEW, please review.
+
+| Language | Text |
+|---|---|
+| English | 📋 Bills for {month}{filter} |
+| Greek | 📋 Λογαριασμοί για {month}{filter} |
+| German | 📋 Rechnungen für {month}{filter} |
+| French | 📋 Factures pour {month}{filter} |
+| Italian | 📋 Fatture per {month}{filter} |
+| Portuguese (Portugal) | 📋 Faturas para {month}{filter} |
+| Spanish | 📋 Facturas de {month}{filter} |
+| Hindi | 📋 {month} के बिल{filter} |
+| Thai | 📋 บิลของ {month}{filter} |
+| Chinese (Simplified) | 📋 {month} 的账单{filter} |
+
+### A37. `query_total_title`
+Used in: `msg_query_result`. Answer to a 'total' question. NEW, please review.
+
+| Language | Text |
+|---|---|
+| English | 💶 Total for {month}{filter}: {total} €<br>Number of bills: {count} |
+| Greek | 💶 Σύνολο για {month}{filter}: {total} €<br>Αριθμός λογαριασμών: {count} |
+| German | 💶 Summe für {month}{filter}: {total} €<br>Anzahl der Rechnungen: {count} |
+| French | 💶 Total pour {month}{filter} : {total} €<br>Nombre de factures : {count} |
+| Italian | 💶 Totale per {month}{filter}: {total} €<br>Numero di fatture: {count} |
+| Portuguese (Portugal) | 💶 Total para {month}{filter}: {total} €<br>Número de faturas: {count} |
+| Spanish | 💶 Total de {month}{filter}: {total} €<br>Número de facturas: {count} |
+| Hindi | 💶 {month}{filter} का कुल: {total} €<br>बिलों की संख्या: {count} |
+| Thai | 💶 ยอดรวมของ {month}{filter}: {total} €<br>จำนวนบิล: {count} |
+| Chinese (Simplified) | 💶 {month}{filter} 的合计：{total} €<br>账单数量：{count} |
+
+### A38. `query_count_line`
+Used in: `msg_query_result`. Last line under a list of bills. NEW, please review.
+
+| Language | Text |
+|---|---|
+| English | Number of bills: {count}, total: {total} € |
+| Greek | Αριθμός λογαριασμών: {count}, σύνολο: {total} € |
+| German | Anzahl der Rechnungen: {count}, Summe: {total} € |
+| French | Nombre de factures : {count}, total : {total} € |
+| Italian | Numero di fatture: {count}, totale: {total} € |
+| Portuguese (Portugal) | Número de faturas: {count}, total: {total} € |
+| Spanish | Número de facturas: {count}, total: {total} € |
+| Hindi | बिलों की संख्या: {count}, कुल: {total} € |
+| Thai | จำนวนบิล: {count}, ยอดรวม: {total} € |
+| Chinese (Simplified) | 账单数量：{count}，合计：{total} € |
+
+### A39. `query_no_bills`
+Used in: `msg_query_result`. Nothing found for the month. NEW, please review.
+
+| Language | Text |
+|---|---|
+| English | No bills found for {month}{filter}. |
+| Greek | Δεν βρέθηκαν λογαριασμοί για {month}{filter}. |
+| German | Keine Rechnungen für {month}{filter} gefunden. |
+| French | Aucune facture trouvée pour {month}{filter}. |
+| Italian | Nessuna fattura trovata per {month}{filter}. |
+| Portuguese (Portugal) | Não foram encontradas faturas para {month}{filter}. |
+| Spanish | No se encontraron facturas de {month}{filter}. |
+| Hindi | {month}{filter} के लिए कोई बिल नहीं मिला। |
+| Thai | ไม่พบบิลของ {month}{filter} |
+| Chinese (Simplified) | 未找到 {month}{filter} 的账单。 |
+
+### A40. `query_truncated`
+Used in: `msg_query_result`. The list is cut to fit one Telegram message. NEW, please review.
+
+| Language | Text |
+|---|---|
+| English | … and {more} more are not shown. |
+| Greek | … και άλλοι {more} δεν εμφανίζονται. |
+| German | … und {more} weitere werden nicht angezeigt. |
+| French | … et {more} autres ne sont pas affichées. |
+| Italian | … e altre {more} non sono mostrate. |
+| Portuguese (Portugal) | … e mais {more} não são apresentadas. |
+| Spanish | … y {more} más no se muestran. |
+| Hindi | … और {more} और नहीं दिखाए गए हैं। |
+| Thai | … และอีก {more} รายการไม่ได้แสดง |
+| Chinese (Simplified) | …… 另有 {more} 条未显示。 |
 
 ## B. Bill type names
 

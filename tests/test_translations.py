@@ -107,3 +107,20 @@ def test_all_msg_functions_work_in_every_language(lang):
         messages.msg_cancelled(lang), messages.msg_nothing_to_cancel(lang),
     ]
     assert all(o and "{" not in o for o in outputs)
+
+
+def test_manual_entry_instructions_keep_ok_in_latin_letters_in_every_language():
+    for language, text in tr.TRANSLATIONS["manual_entry_instructions"].items():
+        assert re.search(r"\bok\b", text), language
+
+
+def test_the_examples_in_the_manual_entry_instructions_work_when_copied_in_every_language():
+    from buildadmin import bills
+    for language, text in tr.TRANSLATIONS["manual_entry_instructions"].items():
+        example_lines = [line for line in text.splitlines() if line.count(";") == 3 and not line.startswith("•")]
+        assert len(example_lines) == 1, language
+        for typed in (example_lines[0], text):  # the one-line example, and the four labelled lines inside the message
+            bill = bills.parse_manual_bill(typed)
+            assert bill is not None, (language, typed[:60])
+            assert (bill["bill_type"], bill["issuer"], bill["issue_date"], bill["amount"]) == (
+                "water", "ΕΥΔΑΠ", "2026-11-22", "25,00"), (language, bill)

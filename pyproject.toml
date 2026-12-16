@@ -11,6 +11,7 @@ dependencies = [
     "pymupdf>=2.2",
     "pytesseract>=0.3.13",
     "pillow>=13.0.0",
+    "psycopg[binary]>=3.3.10",
 ]
 
 [project.scripts]

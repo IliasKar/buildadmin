@@ -5,11 +5,12 @@ import hashlib
 import json
 import logging
 import re
+import unicodedata
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 
 from . import config
-from .translations import bill_type_name, t
+from .translations import BILL_TYPE_NAMES, TRANSLATIONS, bill_type_name, t
 
 logger = logging.getLogger(__name__)
 
@@ -29,13 +30,25 @@ def clean_issuer(issuer: str) -> str:
     return cleaned or issuer.strip()
 
 
+def _fold(text: str) -> str:
+    """Lower case without accents, for matching names ('Νερό' and 'ΝΕΡΟ' both give 'νερο')."""
+    decomposed = unicodedata.normalize("NFD", text.casefold())
+    return unicodedata.normalize("NFC", "".join(ch for ch in decomposed if not unicodedata.combining(ch))).strip()
+
+
 def normalize_bill_type(raw: str) -> str:
-    """Map free text from the LLM or the user to one of BILL_TYPES ('other' if unknown)."""
-    text = raw.casefold()
-    for bill_type in config.BILL_TYPES:
-        if bill_type in text:
+    """Map free text from the LLM or the user to one of BILL_TYPES ('other' if unknown).
+    The English type words and the type names of every supported language are recognised.
+    An exact name wins; otherwise the longest name found inside the text."""
+    text = _fold(raw)
+    names = [(_fold(bill_type), bill_type) for bill_type in config.BILL_TYPES]
+    for bill_type, translated in BILL_TYPE_NAMES.items():
+        names += [(_fold(name), bill_type) for name in translated.values()]
+    for name, bill_type in names:
+        if name == text:
             return bill_type
-    return "other"
+    inside = [(len(name), -index, bill_type) for index, (name, bill_type) in enumerate(names) if name and name in text]
+    return max(inside)[2] if inside else "other"
 
 
 def normalize_bill(bill: dict) -> dict:
@@ -206,3 +219,51 @@ def parse_correction_list(text: str) -> dict | None:
     if len(parts) != config.BILL_FIELD_COUNT or not all(parts):
         return None
     return normalize_bill(dict(zip(BILL_FIELDS, parts)))
+
+
+_SUMMARY_LABEL = re.compile(r"^\d+\.\s*(.+?)\s*[:：]\s*\{(\w+)\}\s*$")
+
+
+def _field_labels() -> dict[str, str]:
+    """Folded field label -> bill field, taken from the summary the bot itself shows, in every language."""
+    labels = {}
+    for text in TRANSLATIONS["bill_summary"].values():
+        for line in text.splitlines():
+            match = _SUMMARY_LABEL.match(line.strip())
+            if match and match.group(2) in BILL_FIELDS:
+                labels[_fold(match.group(1))] = match.group(2)
+    return labels
+
+
+def _labelled_fields(text: str) -> dict[str, str]:
+    """Fields found in lines such as '2. Issuer: ACME', '**Amount:** 25,00' or 'Εκδότης: ΕΥΔΑΠ'."""
+    labels = _field_labels()
+    found = {}
+    for line in text.splitlines():
+        line = re.sub(r"^[\s>*•\-\d.)]+", "", line)  # list numbers and bullets
+        match = re.match(r"(.+?)\s*[:：]\s*(.*)$", line)
+        if not match:
+            continue
+        field = labels.get(_fold(match.group(1).strip("*_ ")))
+        value = match.group(2).strip("*_ ").strip()
+        if field and value and field not in found:
+            found[field] = value
+    return found
+
+
+def parse_manual_bill(text: str) -> dict | None:
+    """A bill typed in the chat, for the program to handle without the model. Two formats:
+      type; issuer; date; amount            (at least three of the four parts filled in)
+      lines with the labels the bot shows   (at least three of the four fields), in any supported language
+    Returns the normalised bill (a missing field is empty, validation reports it), or None for ordinary chat."""
+    parts = [p.strip() for p in text.split(";")]
+    if len(parts) == config.BILL_FIELD_COUNT and sum(1 for p in parts if p) >= 3:
+        bill = normalize_bill(dict(zip(BILL_FIELDS, parts)))
+        # Ordinary text with semicolons is not a bill: it needs a date or an amount
+        if parse_issue_date(bill["issue_date"]) or parse_amount(bill["amount"]) is not None:
+            return bill
+        return None
+    fields = _labelled_fields(text)
+    if len(fields) >= 3:
+        return normalize_bill({field: fields.get(field, "") for field in BILL_FIELDS})
+    return None

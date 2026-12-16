@@ -19,7 +19,8 @@ from .assistant import (
     ensure_language_set,
     extract_bill_info,
 )
-from .bills import InvalidBillError, parse_correction_list, validate_bill
+from .bills import InvalidBillError, parse_correction_list, parse_manual_bill, validate_bill
+from .db import DatabaseUnavailable, run_query
 from .llm_log import add_log_context, set_log_context
 from .memory import recall, remember
 from .messages import (
@@ -27,6 +28,7 @@ from .messages import (
     msg_bill_summary,
     msg_cancelled,
     msg_confirmation,
+    msg_database_unavailable,
     msg_duplicate,
     msg_file_queued,
     msg_file_saved,
@@ -41,6 +43,9 @@ from .messages import (
     msg_pending_expired,
     msg_pending_reminder,
     msg_queue_full,
+    msg_query_failed,
+    msg_query_not_understood,
+    msg_query_result,
     msg_saved_ok,
     msg_too_many_pages,
     msg_unsupported_file,
@@ -53,7 +58,8 @@ from .ocr import (
     extract_text_from_image,
     extract_text_from_pdf,
 )
-from .storage import safe_upload_name, save_to_csv
+from .storage import safe_upload_name, save_bill
+from .queries import QueryNotUnderstood, looks_like_query, parse_query
 from .translations import t
 
 logger = logging.getLogger(__name__)
@@ -135,8 +141,26 @@ async def answer_chat(update: Update, context: ContextTypes.DEFAULT_TYPE, user_t
     reply = await asyncio.to_thread(
         chat_reply, user_text, lang, recall(context.user_data),
         pending["bill"] if pending else None, queued)
+    if looks_like_query(reply):
+        reply = await answer_data_query(reply, lang)
     remember(context.user_data, user_text, reply)
     await update.message.reply_text(reply)
+
+
+async def answer_data_query(reply: str, lang: str) -> str:
+    """The model asked for data (DATA_QUERY {...}). Check the request, run the fixed query and
+    build the answer. Everything the user reads here is written by the program."""
+    try:
+        spec = parse_query(reply)
+    except QueryNotUnderstood as e:
+        logger.warning("Data request not understood (%s): %r", e, reply[:200])
+        return msg_query_not_understood(lang)
+    try:
+        result = await asyncio.to_thread(run_query, spec)
+    except DatabaseUnavailable as e:
+        logger.warning("Database unavailable for a question: %s", e)
+        return msg_query_failed(lang)
+    return msg_query_result(spec, result, lang)
 
 
 async def present_bill(update: Update, context: ContextTypes.DEFAULT_TYPE,
@@ -210,16 +234,21 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
             bill = pending["bill"]
             source_file = pending["source_file"]
             try:
-                csv_path, was_written = save_to_csv(bill, source_file)
+                saved = await asyncio.to_thread(save_bill, bill, source_file, update.effective_user.id)
             except InvalidBillError:
                 # Not saved: show what fails validation and ask again
                 await present_bill(update, context, bill, source_file, lang)
                 return
+            except DatabaseUnavailable as e:
+                # Not saved anywhere: the bill stays pending, so the administrator can try again
+                logger.warning("Database unavailable while saving a bill: %s", e)
+                await update.message.reply_text(msg_database_unavailable(lang))
+                return
             context.user_data.pop(config.PENDING_BILL_KEY, None)
-            if was_written:
-                await update.message.reply_text(msg_saved_ok(bill, csv_path.name, lang))
+            if saved.written:
+                await update.message.reply_text(msg_saved_ok(bill, saved.month, lang))
             else:
-                await update.message.reply_text(msg_duplicate(bill, csv_path.name, lang))
+                await update.message.reply_text(msg_duplicate(bill, saved.month, lang))
             await start_next_queued(update, context, lang)
             return
         elif intent == "CORRECT":
@@ -233,6 +262,13 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
             await answer_chat(update, context, user_text, lang, pending)
             await update.message.reply_text(msg_pending_reminder(lang))
             return
+    # ----------------------------------------------------------------
+    # A bill typed in the chat: read by the program (no model call), then confirmed as usual
+    # ----------------------------------------------------------------
+    typed_bill = parse_manual_bill(user_text)
+    if typed_bill is not None:
+        await present_bill(update, context, typed_bill, config.MANUAL_ENTRY_SOURCE, lang)
+        return
     # ----------------------------------------------------------------
     # Normal conversation
     # ----------------------------------------------------------------

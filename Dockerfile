@@ -32,6 +32,8 @@ FROM builder AS test
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-editable
 COPY tests ./tests
+COPY db ./db
+COPY compose.yaml .env.example ./
 RUN uv run --no-sync pytest -q
 
 

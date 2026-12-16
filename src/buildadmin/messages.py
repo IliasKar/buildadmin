@@ -2,6 +2,7 @@
 
 from . import config
 from .bills import Problem
+from .queries import QuerySpec
 from .translations import bill_type_name, t
 
 
@@ -42,12 +43,12 @@ def msg_confirmation(lang: str) -> str:
     return t("confirmation", lang)
 
 
-def msg_saved_ok(bill: dict, csv_name: str, lang: str) -> str:
-    return t("saved_ok", lang, csv_name=csv_name, **_bill_params(bill, lang))
+def msg_saved_ok(bill: dict, month: str, lang: str) -> str:
+    return t("saved_ok", lang, month=month, **_bill_params(bill, lang))
 
 
-def msg_duplicate(bill: dict, csv_name: str, lang: str) -> str:
-    return t("duplicate", lang, csv_name=csv_name, **_bill_params(bill, lang))
+def msg_duplicate(bill: dict, month: str, lang: str) -> str:
+    return t("duplicate", lang, month=month, **_bill_params(bill, lang))
 
 
 def msg_validation_warning(problems: list, lang: str) -> str:
@@ -98,6 +99,37 @@ def msg_cancelled(lang: str) -> str:
 
 def msg_nothing_to_cancel(lang: str) -> str:
     return t("nothing_to_cancel", lang)
+
+
+def msg_database_unavailable(lang: str) -> str:
+    return t("database_unavailable", lang)
+
+
+def msg_query_failed(lang: str) -> str:
+    return t("query_failed", lang)
+
+
+def msg_query_not_understood(lang: str) -> str:
+    return t("query_not_understood", lang)
+
+
+def msg_query_result(spec: QuerySpec, result, lang: str) -> str:
+    """The answer to a data question, built by the program from the query result.
+    Amounts are in euro. At most config.QUERY_ROW_LIMIT bills are listed."""
+    kind = f" ({bill_type_name(config.INVOICE_TYPE_BILL_TYPE[spec.invoice_type], lang)})" if spec.invoice_type else ""
+    total = f"{result.total:.2f}"
+    if result.count == 0:
+        return t("query_no_bills", lang, month=spec.month, filter=kind)
+    if spec.query == "total":
+        return t("query_total_title", lang, month=spec.month, filter=kind, total=total, count=result.count)
+    lines = [t("query_bills_title", lang, month=spec.month, filter=kind), ""]
+    for row in result.rows:
+        lines.append(f"• {row['issued_date'].isoformat()}  {row['issuer'] or '—'}  "
+                     f"{bill_type_name(row['bill_type'], lang)}  {row['total_amount']:.2f} €")
+    if result.count > len(result.rows):
+        lines.append(t("query_truncated", lang, more=result.count - len(result.rows)))
+    lines += ["", t("query_count_line", lang, count=result.count, total=total)]
+    return "\n".join(lines)
 
 
 # Static (not LLM-translated) because it is used when the LLM itself may be unavailable.

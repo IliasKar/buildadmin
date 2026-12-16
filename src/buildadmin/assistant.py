@@ -2,6 +2,7 @@
 
 import json
 import logging
+from datetime import date
 
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from langchain_ollama import ChatOllama
@@ -9,6 +10,7 @@ from langchain_ollama import ChatOllama
 from . import config
 from .bills import BILL_FIELDS, _parse_bill_json
 from .llm_log import JsonlLog, LLMLogger
+from .queries import QUERY_MARKER
 from .translations import t
 
 logger = logging.getLogger(__name__)
@@ -17,6 +19,10 @@ logger = logging.getLogger(__name__)
 # When the user says they want to upload a bill, the model answers with only this word.
 # The program then sends the fixed, translated upload instructions instead.
 UPLOAD_MARKER = "UPLOAD_REQUEST"
+# Same idea when the user asks whether a bill can be typed in the chat instead of sent as a file.
+MANUAL_ENTRY_MARKER = "MANUAL_ENTRY_REQUEST"
+
+INVOICE_TYPES_TEXT = ", ".join(config.INVOICE_TYPE_NAMES)
 
 SYSTEM_PROMPT = f"""\
 You are ThirorosBot, a digital assistant for apartment buildings (blocks of flats with a common \
@@ -30,10 +36,17 @@ such as common expenses, building regulations, maintenance, facility issues and 
 Rules:
 - Do not introduce yourself and do not greet again unless the user greets you first.
 - Be concise. Do not ask the user to describe a bill in more detail.
-- Never claim that you saved, recorded, changed or deleted any data. Only the program does that, after the administrator replies ok.
+- Never claim that you saved, recorded, noted, registered, changed or deleted any data. Only the program does that: after the administrator replies ok to a bill that was sent as a file or typed in one of the agreed formats.
 - The earlier messages of this conversation may follow. Use them as context and do not repeat what you already said.
 - If the user says they want to upload, send, register or add a bill, an invoice, a receipt or a document, \
 in any language, reply with exactly the single word {UPLOAD_MARKER} and nothing else.
+- If the user asks whether they can enter, type, add or dictate the data of a bill in the chat without sending a file, \
+in any language, reply with exactly the single word {MANUAL_ENTRY_MARKER} and nothing else.
+- If the user asks to see, list, count or add up the bills or costs that are already recorded (for example for a month \
+or of one type), in any language, reply with exactly one line: the word {QUERY_MARKER}, a space, and a JSON object, and nothing else. \
+The JSON object has the keys "query" ("list_bills" to show the bills, or "total" for the sum), \
+"month" (the month as YYYY-MM, or null) and "invoice_type" (one of: {INVOICE_TYPES_TEXT}; or null). \
+Today's date is @TODAY@. If the user names a month without a year, use the most recent such month that is not in the future.
 Language rules (mandatory):
 1. Detect the language of the user's message.
 2. Reply entirely in that same language. No exceptions.
@@ -157,6 +170,11 @@ def ensure_language_set(user_data: dict, text: str) -> str:
     return user_data[config.PREFERRED_LANG_KEY]
 
 
+def system_prompt(today: date | None = None) -> str:
+    """The system prompt with today's date filled in (used to resolve 'last month' and the like)."""
+    return SYSTEM_PROMPT.replace("@TODAY@", (today or date.today()).isoformat())
+
+
 def pending_bill_note(bill: dict, queued: int = 0) -> str:
     """Extra system text that lets the model answer questions about the bill waiting for
     confirmation. The values are quoted as JSON and marked as data, not instructions."""
@@ -177,7 +195,8 @@ def pending_bill_note(bill: dict, queued: int = 0) -> str:
 def ask_llm(user_text: str, history: list[dict] | None = None, context_note: str | None = None) -> str:
     """Send a chat message to the model, with the earlier messages of the conversation
     (`history`: {"role": "user" | "assistant", "text": ...}) and an optional context note."""
-    system = SYSTEM_PROMPT if not context_note else f"{SYSTEM_PROMPT}\n\n{context_note}"
+    prompt = system_prompt()
+    system = prompt if not context_note else f"{prompt}\n\n{context_note}"
     messages = [SystemMessage(content=system)]
     for message in history or []:
         cls = HumanMessage if message["role"] == "user" else AIMessage
@@ -194,6 +213,8 @@ def chat_reply(user_text: str, lang: str, history: list[dict] | None = None,
     reply = ask_llm(user_text, history, note)
     if UPLOAD_MARKER in reply and len(reply) < 60:
         return t("upload_instructions", lang, max_mb=config.MAX_FILE_MB, max_pages=config.MAX_PDF_PAGES)
+    if MANUAL_ENTRY_MARKER in reply and len(reply) < 60:
+        return t("manual_entry_instructions", lang)
     return reply
 
 

@@ -35,3 +35,80 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
+
+  # PostgreSQL for the building data (see db/schema.sql). Reachable only from this machine.
+  db:
+    image: postgres:18-alpine
+    container_name: buildadmin-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: buildadmin
+      POSTGRES_DB: buildadmin
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      # UTF-8 with Greek-aware sorting (ICU); only used when the database is first created
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale-provider=icu --icu-locale=el-GR"
+      TZ: Europe/Athens
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      # PostgreSQL 18 images keep the data in /var/lib/postgresql/18/docker
+      - buildadmin-db:/var/lib/postgresql
+      # Runs only when the database is created for the first time
+      - ./db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U buildadmin -d buildadmin"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    # Hardening
+    read_only: true
+    tmpfs:
+      - /run/postgresql
+      - /tmp
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Web page for looking at the database. Off by default, start it when needed:
+  #   docker compose --profile tools up -d adminer      then open http://localhost:8080
+  # Log in with: System PostgreSQL, server db, user buildadmin, password from .env, database buildadmin.
+  adminer:
+    image: adminer:6
+    container_name: buildadmin-adminer
+    profiles: ["tools"]
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ADMINER_DEFAULT_SERVER: db
+    ports:
+      - "127.0.0.1:8080:8080"
+    # Hardening
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  buildadmin-db:

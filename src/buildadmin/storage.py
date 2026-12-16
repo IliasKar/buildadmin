@@ -3,10 +3,11 @@
 import csv
 import logging
 import re
+from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-from . import config
+from . import config, db
 from .bills import InvalidBillError, clean_amount, generate_bill_id, parse_issue_date, validate_bill
 
 logger = logging.getLogger(__name__)
@@ -85,3 +86,22 @@ def safe_upload_name(original_name: str | None, extension: str) -> str:
     stem = Path(name).stem
     stem = re.sub(r"[^\w\-]+", "_", stem).strip("_.")[:80]
     return f"{stem or 'document'}{extension}"
+
+
+@dataclass
+class SaveResult:
+    month: str      # YYYY-MM of the bill
+    written: bool   # False if the same bill was already saved
+
+
+def save_bill(bill: dict, source_file: str, recorded_by: int | None = None) -> SaveResult:
+    """Save a confirmed bill: into the database first (the primary store, visible at once), then
+    into the monthly CSV file as a backup copy. If the database cannot be reached the bill is not
+    saved anywhere and DatabaseUnavailable is raised, so the caller can keep it pending.
+    A failure of the CSV copy is logged only, because the bill is already safe in the database."""
+    month, inserted = db.save_cost(bill, source_file, recorded_by)
+    try:
+        save_to_csv(bill, source_file)  # does nothing if the copy already exists
+    except Exception:
+        logger.exception("The CSV copy of a bill saved in the database failed")
+    return SaveResult(month=month, written=inserted)

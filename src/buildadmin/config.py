@@ -54,6 +54,29 @@ def _env_int(name: str, default: int, minimum: int = 1) -> int:
     return value if value >= minimum else default
 
 
+# PostgreSQL (the `db` service). The bot reaches it on the host network, with the same account
+# and password as the db service (POSTGRES_PASSWORD).
+DB_HOST = os.environ.get("DB_HOST") or "127.0.0.1"
+DB_PORT = _env_int("DB_PORT", 5432)
+DB_NAME = os.environ.get("DB_NAME") or "buildadmin"
+DB_USER = os.environ.get("DB_USER") or "buildadmin"
+DB_PASSWORD = os.environ.get("POSTGRES_PASSWORD", "")
+DB_CONNECT_TIMEOUT_S = _env_int("DB_CONNECT_TIMEOUT_S", 3)
+DB_STATEMENT_TIMEOUT_S = _env_int("DB_STATEMENT_TIMEOUT_S", 10)
+
+# Invoice types of the costs table, and the bot's bill type each one stands for
+INVOICE_TYPE_BILL_TYPE = {
+    "cleaning costs": "cleaning",
+    "electric power": "electricity",
+    "gas": "gas",
+    "maintenance costs": "maintenance",
+    "water": "water",
+    "Others": "other",
+}
+INVOICE_TYPE_NAMES = tuple(INVOICE_TYPE_BILL_TYPE)
+# At most this many bills are listed in one answer (Telegram messages are limited to 4096 characters)
+QUERY_ROW_LIMIT = _env_int("QUERY_ROW_LIMIT", 30)
+
 # Accepted bill dates: from this many months before today up to today (inclusive).
 BILL_DATE_WINDOW_MONTHS = _env_int("BILL_DATE_WINDOW_MONTHS", 6)
 
@@ -94,6 +117,9 @@ PENDING_EXPIRY_HOURS = _env_int("PENDING_EXPIRY_HOURS", 24)
 MAX_QUEUED_FILES = _env_int("MAX_QUEUED_FILES", 5)
 
 QUEUE_KEY = "file_queue"
+
+# Value of source_file for a bill that was typed in the chat instead of sent as a file
+MANUAL_ENTRY_SOURCE = "manual entry"
 
 # Chat memory: exchanges (user message + reply) sent to the model with each chat message.
 # 0 switches the memory off. The history expires after this many hours without chat.

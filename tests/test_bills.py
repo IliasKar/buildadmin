@@ -170,3 +170,107 @@ def test_validate_bill_problems(overrides, fragment):
 
 def test_validate_bill_reports_every_problem():
     assert len(bills.validate_bill(make_bill(issue_date="x", amount="y", bill_type="z"))) == 3
+
+
+# ---------------------------------------------------------------------------
+# Bill types in every language, and bills typed in the chat
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize("raw, expected", [
+    ("Νερό", "water"), ("ΝΕΡΟ", "water"), ("νερό", "water"), ("ηλεκτρισμός", "electricity"), ("ΗΛΕΚΤΡΙΣΜΟΣ", "electricity"),
+    ("φυσικό αέριο", "gas"), ("Wasser", "water"), ("Strom", "electricity"), ("eau", "water"), ("électricité", "electricity"),
+    ("Electricite", "electricity"), ("acqua", "water"), ("elettricità", "electricity"), ("água", "water"), ("agua", "water"),
+    ("gasolina", "petrol"), ("ascensor", "elevator"), ("พลังงาน", "other"), ("น้ำประปา", "water"), ("水费", "water"),
+    ("电费", "electricity"), ("पानी", "water"), ("ρεύμα", "other"), ("something else", "other"),
+    ("Water bill", "water"), ("Electricity/Energy", "electricity"),
+])
+def test_bill_type_names_of_every_language_are_recognised(raw, expected):
+    assert bills.normalize_bill_type(raw) == expected
+
+
+def test_an_exact_name_beats_a_name_inside_another_word():
+    assert bills.normalize_bill_type("gasolina") == "petrol"  # not 'gas'
+    assert bills.normalize_bill_type("gas") == "gas"
+
+
+# One valid bill in the three shapes people type it
+SEMICOLONS = "water; ΕΥΔΑΠ ΑΕ; 2026-11-22; 25,00€"
+GREEK_LINES = "1. Τύπος λογαριασμού: Νερό\n2. Εκδότης: ΕΥΔΑΠ ΑΕ\n3. Ημερομηνία έκδοσης: 2026-11-22\n4. Ποσό: 25,00€"
+MARKDOWN_LINES = "*   **Τύπος λογαριασμού:** Νερό\n*   **Εκδότης:** ΕΥΔΑΠ ΑΕ\n*   **Ημερομηνία έκδοσης:** 2026-11-22\n*   **Ποσό:** 25,00€"
+EXPECTED = {"bill_type": "water", "issuer": "ΕΥΔΑΠ ΑΕ", "issue_date": "2026-11-22", "amount": "25,00€"}
+
+
+@pytest.mark.parametrize("text", [SEMICOLONS, GREEK_LINES, MARKDOWN_LINES])
+def test_a_typed_bill_is_read_in_every_supported_shape(text):
+    assert bills.parse_manual_bill(text) == EXPECTED
+
+
+@pytest.mark.parametrize("text, issuer", [
+    ("Bill type: water\nIssuer: ACME\nIssue date: 22/11/2026\nAmount: 25.00", "ACME"),
+    ("Rechnungsart: Wasser\nAussteller: ACME\nAusstellungsdatum: 22.11.2026\nBetrag: 25,00", "ACME"),
+    ("Type de facture : eau\nÉmetteur : ACME\nDate d'émission : 2026-11-22\nMontant : 25,00", "ACME"),
+    ("账单类型：水费\n开具方：ACME\n开具日期：2026-11-22\n金额：25,00", "ACME"),
+    ("ประเภทบิล: น้ำประปา\nผู้ออกบิล: ACME\nวันที่ออกบิล: 2026-11-22\nจำนวนเงิน: 25,00", "ACME"),
+    ("बिल का प्रकार: पानी\nजारीकर्ता: ACME\nजारी करने की तारीख़: 2026-11-22\nराशि: 25,00", "ACME"),
+])
+def test_labelled_lines_work_in_other_languages_and_date_formats(text, issuer):
+    bill = bills.parse_manual_bill(text)
+    assert (bill["bill_type"], bill["issuer"], bill["issue_date"]) == ("water", issuer, "2026-11-22")
+    assert bill["amount"] in ("25.00", "25,00")
+
+
+def test_the_order_of_labelled_lines_does_not_matter():
+    text = "Amount: 25,00\nIssue date: 2026-11-22\nIssuer: ACME\nBill type: gas"
+    assert bills.parse_manual_bill(text) == {"bill_type": "gas", "issuer": "ACME", "issue_date": "2026-11-22", "amount": "25,00"}
+
+
+def test_a_bill_with_one_field_missing_is_still_read_so_validation_can_report_it():
+    bill = bills.parse_manual_bill("Bill type: water\nIssuer: ACME\nIssue date: 2026-11-22")
+    assert bill["amount"] == "" and bill["issuer"] == "ACME"
+    assert any("Amount" in problem for problem in bills.validate_bill(bill))
+    partial = bills.parse_manual_bill("water; ACME; 2026-11-22;")
+    assert partial["amount"] == "" and partial["issue_date"] == "2026-11-22"
+
+
+def test_typed_bill_with_an_unknown_date_is_kept_for_the_validation_message():
+    bill = bills.parse_manual_bill("water; ACME; yesterday; 25,00")
+    assert bill["issue_date"] == "yesterday"
+    assert any("Issue date" in problem for problem in bills.validate_bill(bill))
+
+
+@pytest.mark.parametrize("text", [
+    "hello",
+    "How do I split the elevator cost between the flats?",
+    "Note: please pay the bill soon",
+    "Bill type: water",                                    # one field is not a bill
+    "Issuer: ACME\nAmount: 25,00",                         # two fields are not enough
+    "ok; thanks; see you; bye",                            # four parts, but no date and no amount
+    "a; b; c",                                             # three parts
+    "a; b; c; d; e",                                       # five parts
+    "water; ACME",                                         # two parts
+    "Subject: bills\nFrom: me\nTo: you",                  # colons, but not bill labels
+    "",
+])
+def test_ordinary_text_is_not_taken_for_a_bill(text):
+    assert bills.parse_manual_bill(text) is None
+
+
+def test_every_label_the_bot_shows_in_its_summaries_is_understood():
+    labels = bills._field_labels()
+    for language in ("English", "Greek", "German", "French", "Italian", "Portuguese", "Spanish", "Hindi", "Thai", "Chinese"):
+        text = bills.t("bill_summary", language, bill_type="X", issuer="X", issue_date="X", amount="X")
+        found = bills._labelled_fields(text)
+        assert set(found) == {"bill_type", "issuer", "issue_date", "amount"}, language
+    assert set(labels.values()) == {"bill_type", "issuer", "issue_date", "amount"}
+
+
+def test_the_summary_the_bot_sends_can_be_typed_back_as_a_bill():
+    bill = {"bill_type": "water", "issuer": "ΕΥΔΑΠ ΑΕ", "issue_date": "2026-11-22", "amount": "25.00"}
+    for language in ("English", "Greek", "German", "French", "Chinese"):
+        summary = bills.t("bill_summary", language, **{**bill, "bill_type": bills.bill_type_name("water", language)})
+        assert bills.parse_manual_bill(summary) == bill, language
+
+
+def test_a_manual_bill_follows_the_same_rules_as_any_other_bill():
+    bill = bills.parse_manual_bill("water; ACME; 2020-01-01; 25,00")
+    assert any("outside the accepted period" in problem for problem in bills.validate_bill(bill))
