@@ -251,8 +251,8 @@ and the final path must stay inside `uploads/`.
 
 - Remote `origin` is the owner's public GitHub repository, branch `master`. The repository-local git identity uses the GitHub noreply address, and the
   credential helper is scoped to this repository (a file in `~/.config/git/`). **The owner types the access token; the assistant never handles it.**
-- State at the time of writing: two commits pushed to `origin/master` (`91bdef8` initial project, `63bc18c` database, questions, typed bills). The empty-reply fix, the
-  `list_admins` question and the `apartments.cost_contribution` rename , the move of `apartment_status` to `apartments` and the two `apartment_*costs` tables are **not committed yet**. Check `git status -sb` and `git log --oneline`. The test company name in the repository is the fictional `Example Cleaning Co`
+- State at the time of writing: three commits pushed to `origin/master` (`91bdef8` initial project, `63bc18c` database, questions, typed bills, `6cbaa48` list_admins, allocation tables,
+  apartment status and cost contribution). Check `git status -sb` and `git log --oneline`. The test company name in the repository is the fictional `Example Cleaning Co`
   (a real company name from the private seed files was replaced before the push; the first commit was not scanned for it).
 - Commit and push only when the owner asks, after showing the file list. Before any commit run a privacy scan of what would be committed (`git add -n -A`, then grep for real
   building names, phone numbers, the Telegram id, the database password) and confirm `data/`, `.env`, logs and `.vscode/` are not included. The public repository is
@@ -281,7 +281,7 @@ and the final path must stay inside `uploads/`.
   outputs under one run id, store each run's inputs and outputs so a month can be reproduced, and keep a small set of past months with known correct results to
   evaluate prompt or model changes. A trace viewer (Phoenix or Langfuse) can be added on top of the existing call log. Do not use a cloud tracing service for bill data.
 - **Pending owner actions:** rebuild the live bot (`docker compose up -d --build`; the running container appears to have the database-era code from commit `63bc18c`, since the owner's error trace matches it, but it lacks the `list_admins` question and the empty-reply fix; verify with the logs before assuming); review translations A9, A10, A32 to A43 in `docs/translations_review.md`; revoke the old bot token in BotFather;
-  commit and push the uncommitted work.
+  commit and push anything new (check `git status -sb`).
 - **Open items:** a restricted database role and numbered migrations; more question types (shares per apartment, owners and tenants, maintenance contacts, ranges
   of months); `db.check_connection` exists but is not called at startup; revoke the old bot token in BotFather; `concurrent_updates` for several admins; `ruff`, a type
   checker and CI; cleaning old uploads; try `OLLAMA_KEEP_ALIVE` and compare `ollama_load_ms` in the call log; a second look at the first commit's history for real names.
