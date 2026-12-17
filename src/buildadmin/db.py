@@ -7,7 +7,7 @@ tells the administrator; nothing is lost because the bill stays pending.
 import logging
 import time
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from decimal import Decimal
 
 import psycopg
@@ -30,6 +30,7 @@ class QueryResult:
     count: int                # all bills that match
     total: Decimal            # their sum
     rows: list[dict]          # the first config.QUERY_ROW_LIMIT of them (empty for a 'total' query)
+    admins: list[dict] = field(default_factory=list)  # active administrators (only for 'list_admins')
 
 
 @contextmanager
@@ -89,6 +90,14 @@ def save_cost(bill: dict, source_file: str, recorded_by: int | None = None) -> t
 def run_query(spec: QuerySpec) -> QueryResult:
     """Run one of the fixed queries. The spec was checked by queries.parse_query."""
     started = time.perf_counter()
+    if spec.query == "list_admins":
+        with connection() as conn:
+            admins = conn.execute(
+                """SELECT admin_name, admin_surname, telegram_username FROM admins
+                   WHERE is_active ORDER BY admin_surname, admin_name, admin_key""").fetchall()
+        logger.info("Query list_admins: %d active administrators, %.0f ms",
+                    len(admins), (time.perf_counter() - started) * 1000)
+        return QueryResult(count=len(admins), total=Decimal(0), rows=[], admins=admins)
     filters = (spec.month, spec.invoice_type, spec.invoice_type)
     # `where` is a fixed text; the values are always passed as parameters
     where = "c.month = %s AND (%s::text IS NULL OR c.invoice_type = %s)"

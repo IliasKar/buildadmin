@@ -116,6 +116,14 @@ def msg_query_not_understood(lang: str) -> str:
 def msg_query_result(spec: QuerySpec, result, lang: str) -> str:
     """The answer to a data question, built by the program from the query result.
     Amounts are in euro. At most config.QUERY_ROW_LIMIT bills are listed."""
+    if spec.query == "list_admins":
+        if not result.admins:
+            return t("query_no_admins", lang)
+        lines = [t("query_admin_title" if len(result.admins) == 1 else "query_admins_title", lang), ""]
+        for admin in result.admins:
+            username = f" (@{admin['telegram_username']})" if admin["telegram_username"] else ""
+            lines.append(f"• {admin['admin_name']} {admin['admin_surname']}{username}")
+        return "\n".join(lines)
     kind = f" ({bill_type_name(config.INVOICE_TYPE_BILL_TYPE[spec.invoice_type], lang)})" if spec.invoice_type else ""
     total = f"{result.total:.2f}"
     if result.count == 0:

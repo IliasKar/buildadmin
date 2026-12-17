@@ -653,6 +653,48 @@ Used in: `msg_query_result`. The list is cut to fit one Telegram message. NEW, p
 | Thai | … และอีก {more} รายการไม่ได้แสดง |
 | Chinese (Simplified) | …… 另有 {more} 条未显示。 |
 
+### A41. `query_admin_title`
+Used in: `msg_query_result`. Question about the current administrator. NEW, please review.
+| Language | Text |
+|---|---|
+| English | 👤 The current administrator of the building: |
+| Greek | 👤 Ο τρέχων διαχειριστής της πολυκατοικίας: |
+| German | 👤 Der aktuelle Verwalter des Gebäudes: |
+| French | 👤 L'administrateur actuel de l'immeuble : |
+| Italian | 👤 L'amministratore attuale del condominio: |
+| Portuguese (Portugal) | 👤 O administrador atual do condomínio: |
+| Spanish | 👤 El administrador actual del edificio: |
+| Hindi | 👤 भवन के वर्तमान प्रशासक: |
+| Thai | 👤 ผู้ดูแลอาคารคนปัจจุบัน: |
+| Chinese (Simplified) | 👤 本楼现任管理员： |
+### A42. `query_admins_title`
+Used in: `msg_query_result`. Same, when more than one administrator is active. NEW, please review.
+| Language | Text |
+|---|---|
+| English | 👤 The current administrators of the building: |
+| Greek | 👤 Οι τρέχοντες διαχειριστές της πολυκατοικίας: |
+| German | 👤 Die aktuellen Verwalter des Gebäudes: |
+| French | 👤 Les administrateurs actuels de l'immeuble : |
+| Italian | 👤 Gli amministratori attuali del condominio: |
+| Portuguese (Portugal) | 👤 Os administradores atuais do condomínio: |
+| Spanish | 👤 Los administradores actuales del edificio: |
+| Hindi | 👤 भवन के वर्तमान प्रशासक: |
+| Thai | 👤 ผู้ดูแลอาคารปัจจุบัน: |
+| Chinese (Simplified) | 👤 本楼现任管理员： |
+### A43. `query_no_admins`
+Used in: `msg_query_result`. Nobody is marked active in the administrators table. NEW, please review.
+| Language | Text |
+|---|---|
+| English | No active administrator is recorded. |
+| Greek | Δεν είναι καταγεγραμμένος κανένας ενεργός διαχειριστής. |
+| German | Es ist kein aktiver Verwalter erfasst. |
+| French | Aucun administrateur actif n'est enregistré. |
+| Italian | Nessun amministratore attivo è registrato. |
+| Portuguese (Portugal) | Não está registado nenhum administrador ativo. |
+| Spanish | No hay ningún administrador activo registrado. |
+| Hindi | कोई सक्रिय प्रशासक दर्ज नहीं है। |
+| Thai | ไม่มีผู้ดูแลที่ใช้งานอยู่ในระบบ |
+| Chinese (Simplified) | 未记录任何在任管理员。 |
 ## B. Bill type names
 
 | Stored value | English | Greek | German | French | Italian | Portuguese (Portugal) | Spanish | Hindi | Thai | Chinese (Simplified) |

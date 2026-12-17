@@ -139,10 +139,14 @@ Outside `src/`: `db/schema.sql` and `db/load_seed.sh`; `docs/translations_review
 ### 4.6 Questions answered from the database
 - Pipeline: the chat call returns `DATA_QUERY {"query": …, "month": …, "invoice_type": …}` → `queries.parse_query` checks it strictly →
   `db.run_query` runs a **fixed, parameterised** query → `messages.msg_query_result` writes the answer. One model call, no second call to phrase it.
-- Catalogue: `list_bills` (the bills of a month, optionally one invoice type) and `total` (their sum). The month (`YYYY-MM`) is required; the invoice type
+- Catalogue: `list_bills` (the bills of a month, optionally one invoice type) and `total` (their sum). For `list_bills` and `total` the month (`YYYY-MM`) is required; the invoice type
   must be one of `config.INVOICE_TYPE_NAMES`. A month named without a year means the most recent such month that is not in the future (the prompt says so).
   A list shows at most `QUERY_ROW_LIMIT` (30) bills; the count and total always cover all matches. Amounts are shown in euro. All rows are included,
   invented ones too, unmarked (owner's decision while in prototype).
+- `list_admins` (who the administrator is now): no parameters (`month` and `invoice_type` are ignored), returns the active rows of `admins` ordered by
+  surname and name, shown as name, surname and `@telegram_username` (never `telegram_user_id`). Several active rows are all listed; none gives `query_no_admins`.
+  Checked with the real model on 10 questions (5 languages for the admin question, 5 controls that must not trigger it): all correct.
+- Empty model reply: Telegram rejects empty messages, so `handlers.answer_chat` checks `reply.strip()` first (see section 11).
 - Failures are fixed translated messages: `query_not_understood` (invalid request, no month), `query_failed` (database unavailable). The answer the user saw
   (not the marker) is what chat memory remembers. While a bill is pending, the answer is followed by the usual reminder and the bill stays.
 - **Never let the model write SQL, and never build SQL text from model or user text.** To add a question type: add it to `queries.QUERIES`, its SQL to
@@ -151,25 +155,31 @@ Outside `src/`: `db/schema.sql` and `db/load_seed.sh`; `docs/translations_review
 ### 4.7 The database and the building data
 - `db.py` opens a connection per operation (connect timeout `DB_CONNECT_TIMEOUT_S` 3, statement timeout `DB_STATEMENT_TIMEOUT_S` 10) and raises
   `DatabaseUnavailable` for connection failures and timeouts. Other database errors are bugs and propagate. The password never appears in messages or logs.
-- Seven tables in `db/schema.sql`: `admins`, `apartments`, `owners`, `tenants`, `invoice_types`, `costs`, `maintenance_companies`. snake_case columns,
+- Nine tables in `db/schema.sql`: `admins`, `apartments`, `owners`, `tenants`, `invoice_types`, `costs`, `apartment_costs`, `apartment_total_costs`, `maintenance_companies`. snake_case columns,
   empty CSV cell = NULL, every table has a 12-character surrogate hash key, every table has `is_mock` (invented values; delete them when real data arrives).
   `costs` also holds `source_file` (the file, or `manual entry`), `recorded_at` and `recorded_by` (the Telegram user id).
 - **Real names, shares and phone numbers must never be committed.** The GitHub repository is public. The source files (`<data dir>/seed/source/*.tsv`,
   `admin.json`) and the generated CSV files live in the git-ignored data directory; the code holds only rules and invented values. Test data in the
   repository must be fictional (a scan of the files to be committed must find no real name, phone number or Telegram id).
-- `percentage_contribution` is the building's thousandths divided by 10 (sums to 100.00). Costs are split **per apartment**, never per owner. An apartment can have
+- `apartments.cost_contribution` is the apartment's share in thousandths, a whole number (e.g. 24; all apartments sum to 1000, checked by the seed). Costs are split **per apartment**, never per owner. An apartment can have
   several owners (`owners.ownership_share`); a person can own several apartments (one ownership record each). Greek apartment codes use Greek letters (Α1, ΣΤ2).
 - **History:** `owners` and `tenants` keep one row per ownership or tenancy. `is_current_owner` / `is_current_tenant` is true exactly when `owned_until` /
   `rented_until` is empty (a CHECK). Only current owners add up to 100%; `apartments` shows the current owner and tenant; at most one current tenant per
   apartment. Former rows come from optional private files `ownership_history.tsv` and `tenancy_history.tsv`. The key is a hash of surname, name, apartment and a
   **period number**, never of a date or the flag. To allocate a month, pick the rows valid in it (`owned_from <= day AND (owned_until IS NULL OR owned_until >= day)`).
-- `apartment_status`: `resident` (owner lives there), `rented`, `empty` (nobody), `closed` (not rented, gas heating closed at the owner's request; counts half
-  of its percentage). The allocation logic that uses it does not exist yet. `invoice_types.bill_type` maps each invoice type to the bot's bill type;
+- `apartment_costs` and `apartment_total_costs` (month, year, apartment, occupant name, amounts split into `amount_tenant` + `amount_owner`) are empty, created ahead of the cost-per-apartment
+  agent. `apartment_costs.cost_name` references `invoice_types.invoice_type`; one row per year, month, apartment and cost name (total: per year, month, apartment); the split must add up;
+  `occupant_name` is the name as it was in that month and may be NULL. **Once they hold real data, `db/load_seed.sh` would empty them: change the script (or take a dump) first.**
+- `apartments.apartment_status` (current status only, no history; `owners` and `tenants` no longer have it): `resident` (owner lives there), `rented` (a tenant lives there),
+  `empty` (nobody), `closed` (not rented, gas heating closed at the owner's request; counts half of its cost contribution), `not_contributing` (pays nothing; its costs go to the
+  other apartments). The seed sets `rented` when there is a tenant, else an optional `apartment_status` column in `apartments.tsv`, else `resident`, and refuses `rented` without a
+  tenant. `owners.is_occupant` is true for current owners of `resident` apartments; former owners take it from an optional `is_occupant` column in `ownership_history.tsv`. The allocation logic that uses it does not exist yet. `invoice_types.bill_type` maps each invoice type to the bot's bill type;
   bill types without an invoice type of their own (petrol, insurance, elevator) are filed under "Others". `config.INVOICE_TYPE_BILL_TYPE` must equal the seed's list (tested).
 - The PostgreSQL 18 image keeps its data in `/var/lib/postgresql/18/docker`, so the volume is mounted at `/var/lib/postgresql`. `db/schema.sql` runs **only when the
   database is first created**. While the data is prototype data, a schema change means recreating the volume (`docker compose rm -sf db`, `docker volume rm
-  buildadmin_buildadmin-db`, `docker compose up -d db`, then seed and load). Never do that without asking; it deletes the database (the bills return from the CSV copies).
-- `db/load_seed.sh --yes` empties the seven tables and loads `data/seed/*.csv` in one transaction (it streams the files in; nothing private is mounted into the
+  buildadmin_buildadmin-db`, `docker compose up -d db`, then seed and load). Never do that without asking; it deletes the database (the bills return from the CSV copies). A small change can instead be applied in place with `ALTER TABLE` after a `pg_dump`
+  into `data/backups/` (done for `apartments.cost_contribution`); always change `db/schema.sql` and `seed.py` to match, so a fresh database equals the live one.
+- `db/load_seed.sh --yes` empties the nine tables and loads `data/seed/*.csv` in one transaction (it streams the files in with column lists taken from each file's header, so the column order of a table altered in place does not matter; nothing private is mounted into the
   container). Run `python -m buildadmin.seed` first: it rebuilds the CSV from the saved bills, which restores what the bot wrote.
 - Inside the container, loopback and socket connections are trusted (the image default); from the host the password is required and was verified.
 
@@ -207,7 +217,7 @@ and the final path must stay inside `uploads/`.
 
 ## 7. Testing
 
-- `uv run pytest -q` (about 20 seconds). No Ollama, Telegram, Tesseract or database is needed. One test file per module, plus `test_seed`, `test_deploy` (compose,
+- `uv run pytest -q` (about 15 seconds; 471 passed, 22 skipped at the time of writing). No Ollama, Telegram, Tesseract or database is needed. One test file per module, plus `test_seed`, `test_deploy` (compose,
   `.env.example`, `db/load_seed.sh` run against a fake `docker`) and `test_db_integration`. Add tests with every behaviour change, including failure paths.
 - **No test may reach the real database.** An autouse fixture (`no_real_database` in `tests/conftest.py`) points every test at a closed port. Handler tests use `fake_db`
   (`helpers.FakeDb`, an in-memory `costs` table with `down = True` for outages); the `offline` fixture stubs the model and the database. Other fixtures: `analysed`.
@@ -241,7 +251,9 @@ and the final path must stay inside `uploads/`.
 
 - Remote `origin` is the owner's public GitHub repository, branch `master`. The repository-local git identity uses the GitHub noreply address, and the
   credential helper is scoped to this repository (a file in `~/.config/git/`). **The owner types the access token; the assistant never handles it.**
-- At the time of writing there is one local commit (the initial project), **not pushed**, and a large uncommitted working tree. Check `git status -sb`.
+- State at the time of writing: two commits pushed to `origin/master` (`91bdef8` initial project, `63bc18c` database, questions, typed bills). The empty-reply fix, the
+  `list_admins` question and the `apartments.cost_contribution` rename , the move of `apartment_status` to `apartments` and the two `apartment_*costs` tables are **not committed yet**. Check `git status -sb` and `git log --oneline`. The test company name in the repository is the fictional `Example Cleaning Co`
+  (a real company name from the private seed files was replaced before the push; the first commit was not scanned for it).
 - Commit and push only when the owner asks, after showing the file list. Before any commit run a privacy scan of what would be committed (`git add -n -A`, then grep for real
   building names, phone numbers, the Telegram id, the database password) and confirm `data/`, `.env`, logs and `.vscode/` are not included. The public repository is
   visible to everyone.
@@ -268,10 +280,13 @@ and the final path must stay inside `uploads/`.
 - **Cost per apartment agent** (monthly). Keep arithmetic in deterministic code; the LLM only reads, interprets or explains. Log every tool call with inputs and
   outputs under one run id, store each run's inputs and outputs so a month can be reproduced, and keep a small set of past months with known correct results to
   evaluate prompt or model changes. A trace viewer (Phoenix or Langfuse) can be added on top of the existing call log. Do not use a cloud tracing service for bill data.
+- **Pending owner actions:** rebuild the live bot (`docker compose up -d --build`; the running container appears to have the database-era code from commit `63bc18c`, since the owner's error trace matches it, but it lacks the `list_admins` question and the empty-reply fix; verify with the logs before assuming); review translations A9, A10, A32 to A43 in `docs/translations_review.md`; revoke the old bot token in BotFather;
+  commit and push the uncommitted work.
 - **Open items:** a restricted database role and numbered migrations; more question types (shares per apartment, owners and tenants, maintenance contacts, ranges
   of months); `db.check_connection` exists but is not called at startup; revoke the old bot token in BotFather; `concurrent_updates` for several admins; `ruff`, a type
-  checker and CI; cleaning old uploads; try `OLLAMA_KEEP_ALIVE` and compare `ollama_load_ms` in the call log; the first push to GitHub.
-- **Known limits:** chat replies are slow on this hardware. The chat model sometimes offers actions it cannot do ("shall I retrieve the list of …?") and, rarely, inserts a
+  checker and CI; cleaning old uploads; try `OLLAMA_KEEP_ALIVE` and compare `ollama_load_ms` in the call log; a second look at the first commit's history for real names.
+- **Known limits:** chat replies are slow on this hardware. The model sometimes returns an empty reply (237 tokens used, no text, seen once); `answer_chat` then sends the
+  `unavailable` notice and does not store it in memory (a retry would cost another 30 to 80 s). The chat model sometimes offers actions it cannot do ("shall I retrieve the list of …?") and, rarely, inserts a
   stray foreign-script word; the data questions above are the only lookups that exist. Chinese, Hindi and Thai are not OCR languages. A bill typed with an unrecognised
   type name becomes `other` (the summary shows it). Month names in questions are resolved by the model, not by code.
 

@@ -147,3 +147,51 @@ def test_the_schema_rejects_what_the_bot_should_never_send(scratch_db):
 
 def test_check_connection_is_true_for_a_working_database(scratch_db):
     assert db.check_connection() is True
+
+def test_list_admins_returns_only_active_administrators_in_name_order(scratch_db):
+    with db.connection() as conn:
+        for key, name, surname, active in (("a" * 12, "Zoe", "Beta", True), ("b" * 12, "Ann", "Alpha", True), ("c" * 12, "Old", "Gamma", False)):
+            conn.execute("INSERT INTO admins (admin_key, admin_name, admin_surname, is_active, telegram_username) VALUES (%s, %s, %s, %s, %s)",
+                         (key, name, surname, active, f"user_{name.lower()}"))
+    result = db.run_query(QuerySpec("list_admins"))
+    assert result.count == 2
+    assert [(a["admin_name"], a["telegram_username"]) for a in result.admins] == [("Ann", "user_ann"), ("Zoe", "user_zoe")]
+    assert set(result.admins[0]) == {"admin_name", "admin_surname", "telegram_username"}  # never the numeric id
+def add_apartment(conn, code="Α1"):
+    conn.execute("""INSERT INTO apartments (apartment_key, apartment_code, owner_name, owner_surname, cost_contribution, apartment_status)
+                    VALUES (%s, %s, 'ANNA', 'ALPHA', 100, 'resident')""", (code.ljust(12, "x"), code))
+COST_ROW = ("k" * 12, 9, 2026, "Α1", "ANNA ALPHA", "water", "100.00", "30.00", "70.00")
+def insert_apartment_cost(conn, **changes):
+    row = list(COST_ROW)
+    for index, value in changes.items():
+        row[int(index[1:])] = value
+    conn.execute("""INSERT INTO apartment_costs (cost_key, month, year, apartment_code, occupant_name, cost_name,
+                    cost_amount, amount_tenant, amount_owner) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)""", row)
+def test_the_allocation_tables_start_empty_and_accept_a_valid_row(scratch_db):
+    assert rows("SELECT count(*) AS n FROM apartment_costs")[0]["n"] == 0
+    assert rows("SELECT count(*) AS n FROM apartment_total_costs")[0]["n"] == 0
+    with db.connection() as conn:
+        add_apartment(conn)
+        insert_apartment_cost(conn)
+        conn.execute("""INSERT INTO apartment_total_costs (total_key, month, year, apartment_code, occupant_name,
+                        total_cost_amount, amount_tenant, amount_owner) VALUES ('t' || repeat('0', 11), 9, 2026, 'Α1', NULL, -5, -2, -3)""")
+    assert rows("SELECT count(*) AS n FROM apartment_costs")[0]["n"] == 1
+@pytest.mark.parametrize("changes", [
+    {"c1": 13}, {"c1": 0}, {"c2": 1999},                 # month and year out of range
+    {"c3": "ZZ9"}, {"c5": "heating"},                    # unknown apartment or cost name
+    {"c7": "40.00"},                                     # tenant + owner must equal the cost
+    {"c0": "k" * 12},                                    # filled in below: same key twice
+])
+def test_the_allocation_tables_refuse_inconsistent_rows(scratch_db, changes):
+    with db.connection() as conn:
+        add_apartment(conn)
+        if "c0" in changes:
+            insert_apartment_cost(conn)
+        with pytest.raises(psycopg.Error):
+            insert_apartment_cost(conn, **changes)
+def test_one_apartment_has_one_row_per_month_and_cost_name(scratch_db):
+    with db.connection() as conn:
+        add_apartment(conn)
+        insert_apartment_cost(conn)
+        with pytest.raises(psycopg.errors.UniqueViolation):
+            insert_apartment_cost(conn, c0="j" * 12)

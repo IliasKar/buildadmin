@@ -18,6 +18,9 @@ def request(**fields):
     ('DATA_QUERY {"query": "total", "month": "2026-12", "invoice_type": "ELECTRIC POWER"}', QuerySpec("total", "2026-12", "electric power")),
     ('DATA_QUERY {"query": "total", "month": "2026-12", "invoice_type": "others"}', QuerySpec("total", "2026-12", "Others")),
     ('DATA_QUERY {"query": "total", "month": "2026-12", "invoice_type": null}\nHere are the totals.', QuerySpec("total", "2026-12", None)),
+    ('DATA_QUERY {"query": "list_admins", "month": null, "invoice_type": null}', QuerySpec("list_admins")),
+    ('DATA_QUERY {"query": "list_admins"}', QuerySpec("list_admins")),
+    ('DATA_QUERY {"query": "list_admins", "month": "junk", "invoice_type": "heating"}', QuerySpec("list_admins")),  # ignored
 ])
 def test_a_valid_request_is_accepted(reply, expected):
     assert queries.parse_query(reply) == expected
@@ -49,7 +52,7 @@ def test_anything_else_is_not_understood(reply):
 
 
 def test_only_known_queries_and_types_exist():
-    assert queries.QUERIES == ("list_bills", "total")
+    assert queries.QUERIES == ("list_bills", "total", "list_admins")
     assert set(config.INVOICE_TYPE_NAMES) == {"cleaning costs", "electric power", "gas", "maintenance costs", "water", "Others"}
 
 

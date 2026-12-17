@@ -142,19 +142,21 @@ Tables for the building, written as CSV files that load straight into a database
 BUILDADMIN_DATA_DIR=./data uv run python -m buildadmin.seed    # writes ./data/seed/*.csv
 ```
 
-Input is read from the data directory, and so is the output. Both are private and git-ignored, so **never commit them**: `seed/source/apartments.tsv` (apartment, current owner or owners, tenant surname, thousandths, and optionally `owned_from` and `rented_from`), the optional `seed/source/ownership_history.tsv` and `seed/source/tenancy_history.tsv` (former owners and tenants, with end dates), `seed/source/maintenance.tsv`, `seed/source/admin.json`, and the bills saved by the bot in `building_expenses/`.
+Input is read from the data directory, and so is the output. Both are private and git-ignored, so **never commit them**: `seed/source/apartments.tsv` (apartment, current owner or owners, tenant surname, thousandths, and optionally `owned_from`, `rented_from` and `apartment_status`), the optional `seed/source/ownership_history.tsv` and `seed/source/tenancy_history.tsv` (former owners and tenants, with end dates), `seed/source/maintenance.tsv`, `seed/source/admin.json`, and the bills saved by the bot in `building_expenses/`.
 
 | Table | Content |
 |---|---|
 | `admins` | Administrators and their Telegram user name and numeric id |
-| `apartments` | One row per apartment: owner, tenant, `percentage_contribution` (thousandths / 10, adds up to 100.00) |
+| `apartments` | One row per apartment: owner, tenant, `cost_contribution` (the apartment's thousandths as a whole number, adds up to 1000) and its current `apartment_status` |
 | `owners` | One row per ownership, with `ownership_share` (B2 has two owners with 50% each), `is_current_owner`, `owned_from` and `owned_until` |
 | `tenants` | One row per tenancy, with `is_current_tenant`, `rented_from` and `rented_until` (first names are invented, only surnames are known) |
 | `invoice_types` | Cleaning costs, electric power, gas, maintenance costs, water, Others, with issuer and the bot's `bill_type` |
 | `costs` | Costs per month. Saved bills are real rows (the key is the bot's bill id), the other months are invented |
+| `apartment_costs` | The monthly allocation: one row per apartment, month, year and cost name, with `cost_amount` split into `amount_tenant` and `amount_owner` (they must add up). Empty for now |
+| `apartment_total_costs` | The same per apartment and month, as one `total_cost_amount`. Empty for now |
 | `maintenance_companies` | Certified maintenance companies and their phone numbers |
 
-`apartment_status` is `resident` (the owner lives there), `rented` (a tenant lives there), `empty` (nobody lives there) or `closed` (not rented, the owner asked to close the gas heating; it counts half of its percentage). Keys are 12-character hashes of the natural key. Costs are split per apartment, never per owner.
+`apartments.apartment_status` is `resident` (the owner lives there), `rented` (a tenant lives there), `empty` (nobody lives there), `not_contributing` (pays nothing; its costs are shared by the other apartments) or `closed` (not rented, the owner asked to close the gas heating; it counts half of its cost contribution). It is the current status only; the past statuses are not kept. `owners.is_occupant` says whether the owner lives there (for former owners it comes from an optional `is_occupant` column in `ownership_history.tsv`). Keys are 12-character hashes of the natural key. Costs are split per apartment, never per owner.
 
 **Owner and tenant history.** When an owner changes, the old row stays (`is_current_owner = false`, `owned_until` set) and a new row is added. Only current owners count toward the 100% of an apartment, and the `apartments` table shows the current owner and tenant. The key of an owner or tenant is a hash of surname, first name, apartment and a period number (1 the first time this person is recorded for this apartment, 2 if they come back later), so it does not change when the flag flips or a date is filled in. The database enforces that `is_current_owner` is true exactly when `owned_until` is empty, that dates are in order, that nobody is a current owner twice in one apartment, and that an apartment has at most one current tenant. To find who owned an apartment on a date, use `owned_from <= date AND (owned_until IS NULL OR owned_until >= date)`; existing rows have an unknown `owned_from` until you fill it in.
 
@@ -165,7 +167,7 @@ PostgreSQL runs in its own container, the `db` service in `compose.yaml`: the of
 
 - **Password:** set `POSTGRES_PASSWORD` in `.env` (a long random one; `.env.example` shows how). Docker Compose refuses to start without it.
 - **Start:** `docker compose up -d db`. On first start the schema from `db/schema.sql` is applied. Check with `docker compose ps` (it should say `healthy`).
-- **Load the prototype tables:** create the CSV files, then load them. The script empties the seven tables first and loads everything in one transaction, so a bad file changes nothing:
+- **Load the prototype tables:** create the CSV files, then load them. The script empties the nine tables first (so once `apartment_costs` holds real data, do not run it without a dump) and loads everything in one transaction, so a bad file changes nothing:
 ```bash
 BUILDADMIN_DATA_DIR=./data uv run python -m buildadmin.seed
 db/load_seed.sh --yes
@@ -182,7 +184,7 @@ When the administrator replies `ok`, the bot inserts the bill into the `costs` t
 
 The `costs` table records who and when: `source_file` (the uploaded file, or `manual entry`), `recorded_at` and `recorded_by` (the Telegram user id).
 
-**Questions.** The administrator can ask about the recorded bills in any supported language, for example *What are the bills of month September?* or *How much did we spend on electricity last month?* A single model call turns the question into a small request (`list_bills` or `total`, a month, and optionally one invoice type); the program checks it strictly, runs a fixed query and writes the answer itself. The model never writes SQL, and nothing it says goes into a query except as a checked value. Amounts are in euro, a list shows at most `QUERY_ROW_LIMIT` bills (the count and total always cover all of them), and a month without a year means the most recent such month that is not in the future. If no month can be determined, or the database is unavailable, a fixed message says so. All rows are included, sample data too.
+**Questions.** The administrator can ask about the recorded bills in any supported language, for example *What are the bills of month September?* or *How much did we spend on electricity last month?* A single model call turns the question into a small request (`list_bills` or `total`, a month, and optionally one invoice type); the program checks it strictly, runs a fixed query and writes the answer itself. The model never writes SQL, and nothing it says goes into a query except as a checked value. Amounts are in euro, a list shows at most `QUERY_ROW_LIMIT` bills (the count and total always cover all of them), and a month without a year means the most recent such month that is not in the future. If no month can be determined, or the database is unavailable, a fixed message says so. All rows are included, sample data too. The administrator can also ask who the administrator of the building is now (*Ποιος είναι ο διαχειριστής της πολυκατοικίας τώρα;*): the query `list_admins` needs no month and answers with the name and Telegram username of every administrator marked active in the `admins` table (never the numeric Telegram id).
 
 ### Looking at the database in a browser (Adminer)
 Adminer is a small web page for browsing and querying the database. It is off by default and starts only when asked for:
@@ -190,7 +192,7 @@ Adminer is a small web page for browsing and querying the database. It is off by
 docker compose --profile tools up -d adminer     # start (also starts the database if needed)
 docker compose --profile tools stop adminer      # stop
 ```
-Open <http://localhost:8080/?pgsql=db> (this address preselects PostgreSQL and the server `db`) and log in with user `buildadmin`, database `buildadmin` and the `POSTGRES_PASSWORD` from `.env`. You will see the seven tables; click `costs` and then "Select data" to see the rows. The page is published on `127.0.0.1` only and the container is read-only with dropped capabilities. Addresses with `username=` in them only work after logging in.
+Open <http://localhost:8080/?pgsql=db> (this address preselects PostgreSQL and the server `db`) and log in with user `buildadmin`, database `buildadmin` and the `POSTGRES_PASSWORD` from `.env`. You will see the nine tables; click `costs` and then "Select data" to see the rows. The page is published on `127.0.0.1` only and the container is read-only with dropped capabilities. Addresses with `username=` in them only work after logging in.
 
 A bill you confirm in the bot is in `costs` immediately; refresh the page to see it.
 

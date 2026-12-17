@@ -24,10 +24,12 @@ if [ "$confirmed" != yes ]; then
 fi
 
 # Parents first, because of the foreign keys
-tables=(admins apartments invoice_types owners tenants costs maintenance_companies)
+tables=(admins apartments invoice_types owners tenants costs apartment_costs apartment_total_costs maintenance_companies)
 
 for table in "${tables[@]}"; do
     [ -f "$seed_dir/$table.csv" ] || { echo "Missing $seed_dir/$table.csv (run: BUILDADMIN_DATA_DIR=./data uv run python -m buildadmin.seed)" >&2; exit 1; }
+    header=$(head -n 1 "$seed_dir/$table.csv" | tr -d '\r')
+    [[ "$header" =~ ^[a-z_0-9]+(,[a-z_0-9]+)*$ ]] || { echo "Unexpected header in $seed_dir/$table.csv" >&2; exit 1; }
 done
 
 printf -v table_list '%s, ' "${tables[@]}"
@@ -37,7 +39,9 @@ table_list="${table_list%, }"
     echo "BEGIN;"
     echo "TRUNCATE $table_list;"
     for table in "${tables[@]}"; do
-        echo "COPY $table FROM STDIN WITH (FORMAT csv, HEADER true);"
+        # Name the columns from the file's own header, so the order in the live table does not matter
+        columns=$(head -n 1 "$seed_dir/$table.csv" | tr -d '\r')
+        echo "COPY $table ($columns) FROM STDIN WITH (FORMAT csv, HEADER true);"
         cat "$seed_dir/$table.csv"
         echo '\.'
     done

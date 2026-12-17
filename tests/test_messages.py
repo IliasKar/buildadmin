@@ -95,3 +95,20 @@ def test_the_messages_that_ask_the_user_to_act_keep_the_keywords():
     for language in LANGUAGES:
         text = messages.msg_database_unavailable(language)
         assert "/cancel" in text and " ok" in text
+
+ADMINS = [{"admin_name": "Ada", "admin_surname": "Example", "telegram_username": "ada_example"},
+          {"admin_name": "Bob", "admin_surname": "Sample", "telegram_username": ""}]
+def admins_result(admins):
+    return QueryResult(count=len(admins), total=Decimal(0), rows=[], admins=admins)
+def test_one_administrator_is_shown_with_the_telegram_username():
+    text = messages.msg_query_result(QuerySpec("list_admins"), admins_result(ADMINS[:1]), "English")
+    assert text == "👤 The current administrator of the building:\n\n• Ada Example (@ada_example)"
+def test_several_administrators_get_the_plural_heading_and_a_missing_username_is_left_out():
+    text = messages.msg_query_result(QuerySpec("list_admins"), admins_result(ADMINS), "English")
+    assert text.splitlines() == ["👤 The current administrators of the building:", "", "• Ada Example (@ada_example)", "• Bob Sample"]
+def test_no_active_administrator_has_its_own_message():
+    assert messages.msg_query_result(QuerySpec("list_admins"), admins_result([]), "English") == "No active administrator is recorded."
+@pytest.mark.parametrize("language", LANGUAGES)
+def test_the_administrator_answers_exist_in_every_language(language):
+    for result in (admins_result(ADMINS[:1]), admins_result(ADMINS), admins_result([])):
+        assert messages.msg_query_result(QuerySpec("list_admins"), result, language)

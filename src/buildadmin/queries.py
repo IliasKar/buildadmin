@@ -12,7 +12,8 @@ from dataclasses import dataclass
 from . import config
 
 QUERY_MARKER = "DATA_QUERY"
-QUERIES = ("list_bills", "total")  # list_bills: show the bills of a month. total: add them up.
+QUERIES = ("list_bills", "total", "list_admins")  # show the bills of a month; add them up; the active administrators
+MONTH_QUERIES = ("list_bills", "total")  # the queries that need a month
 
 _MONTH = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
 _REQUEST = re.compile(r"DATA_QUERY\s*(\{[^{}]*\})", re.S)
@@ -21,7 +22,7 @@ _REQUEST = re.compile(r"DATA_QUERY\s*(\{[^{}]*\})", re.S)
 @dataclass(frozen=True)
 class QuerySpec:
     query: str
-    month: str                      # YYYY-MM
+    month: str = ""                 # YYYY-MM (empty for queries that need no month)
     invoice_type: str | None = None  # one of config.INVOICE_TYPE_NAMES, or None for all types
 
 
@@ -49,6 +50,8 @@ def parse_query(reply: str) -> QuerySpec:
     query = data.get("query")
     if query not in QUERIES:
         raise QueryNotUnderstood(f"unknown query {query!r}")
+    if query == "list_admins":
+        return QuerySpec(query=query)
     month = data.get("month")
     if not isinstance(month, str) or not _MONTH.match(month.strip()):
         raise QueryNotUnderstood(f"invalid month {month!r}")

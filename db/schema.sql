@@ -28,8 +28,16 @@ CREATE TABLE apartments (
     owner_surname            text NOT NULL,
     tenant_name              text,                   -- NULL when the owner is the resident
     tenant_surname           text,
-    percentage_contribution  numeric(5,2) NOT NULL
-        CHECK (percentage_contribution > 0 AND percentage_contribution <= 100),
+    cost_contribution        integer NOT NULL        -- the apartment's thousandths; all apartments add up to 1000
+        CHECK (cost_contribution > 0 AND cost_contribution <= 1000),
+    -- closed:           not rented, the owner asked to close the heating (gas); counts half of the
+    --                   apartment's cost contribution
+    -- empty:            nobody lives there, neither the owner nor a tenant
+    -- not_contributing: pays nothing; its costs are shared by the other apartments
+    -- rented:           a tenant lives there
+    -- resident:         the owner lives there
+    apartment_status         text NOT NULL
+        CHECK (apartment_status IN ('closed', 'empty', 'not_contributing', 'rented', 'resident')),
     owner_telegram_username  text,
     tenant_telegram_username text,
     is_mock                  boolean NOT NULL DEFAULT false,
@@ -46,13 +54,7 @@ CREATE TABLE owners (
     name              text NOT NULL,
     surname           text NOT NULL,
     related_apartment text NOT NULL REFERENCES apartments (apartment_code),
-    -- closed:   not rented, the owner asked to close the heating (gas); counts half of the
-    --           apartment's percentage contribution
-    -- empty:    nobody lives there, neither the owner nor a tenant
-    -- rented:   a tenant lives there
-    -- resident: the owner lives there
-    -- For a former owner it is the status during their ownership.
-    apartment_status  text NOT NULL CHECK (apartment_status IN ('closed', 'empty', 'rented', 'resident')),
+    -- is_occupant: the owner lives in the apartment during this ownership
     is_occupant       boolean NOT NULL,
     ownership_share   numeric(5,2) NOT NULL CHECK (ownership_share > 0 AND ownership_share <= 100),
     is_current_owner  boolean NOT NULL,
@@ -73,7 +75,6 @@ CREATE TABLE tenants (
     name              text NOT NULL,
     surname           text NOT NULL,
     related_apartment text NOT NULL REFERENCES apartments (apartment_code),
-    apartment_status  text NOT NULL CHECK (apartment_status IN ('closed', 'empty', 'rented', 'resident')),
     is_current_tenant boolean NOT NULL,
     rented_from       date,                    -- NULL = not known
     rented_until      date,                    -- NULL while the tenant lives there
@@ -111,6 +112,36 @@ CREATE TABLE costs (
     CHECK (month = to_char(issued_date, 'YYYY-MM'))
 );
 
+-- The monthly allocation of the costs to the apartments (no data yet). One row per apartment,
+-- month and cost; amount_tenant + amount_owner = cost_amount. Negative amounts are allowed.
+CREATE TABLE apartment_costs (
+    cost_key       char(12) PRIMARY KEY,
+    month          smallint NOT NULL CHECK (month BETWEEN 1 AND 12),
+    year           smallint NOT NULL CHECK (year BETWEEN 2000 AND 2100),
+    apartment_code text     NOT NULL REFERENCES apartments (apartment_code),
+    occupant_name  text,                       -- who lived there in that month, as it was then; NULL for an empty apartment
+    cost_name      text     NOT NULL REFERENCES invoice_types (invoice_type),
+    cost_amount    numeric(12,2) NOT NULL,
+    amount_tenant  numeric(12,2) NOT NULL,
+    amount_owner   numeric(12,2) NOT NULL,
+    is_mock        boolean NOT NULL DEFAULT false,
+    UNIQUE (year, month, apartment_code, cost_name),
+    CHECK (amount_tenant + amount_owner = cost_amount)
+);
+-- The total of one apartment for one month (no data yet)
+CREATE TABLE apartment_total_costs (
+    total_key         char(12) PRIMARY KEY,
+    month             smallint NOT NULL CHECK (month BETWEEN 1 AND 12),
+    year              smallint NOT NULL CHECK (year BETWEEN 2000 AND 2100),
+    apartment_code    text     NOT NULL REFERENCES apartments (apartment_code),
+    occupant_name     text,
+    total_cost_amount numeric(12,2) NOT NULL,
+    amount_tenant     numeric(12,2) NOT NULL,
+    amount_owner      numeric(12,2) NOT NULL,
+    is_mock           boolean NOT NULL DEFAULT false,
+    UNIQUE (year, month, apartment_code),
+    CHECK (amount_tenant + amount_owner = total_cost_amount)
+);
 CREATE TABLE maintenance_companies (
     company_key      char(12) PRIMARY KEY,
     maintenance_type text NOT NULL,

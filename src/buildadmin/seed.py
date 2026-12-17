@@ -2,9 +2,9 @@
 
 Run with `uv run python -m buildadmin.seed`. It reads, from the data directory,
   seed/source/apartments.tsv        apartment code, current owner(s), tenant surname, thousandths
-                                    (optional columns: owned_from, rented_from)
+                                    (optional columns: owned_from, rented_from, apartment_status)
   seed/source/ownership_history.tsv optional: former owners (apartment_code, owner, owned_from,
-                                    owned_until, apartment_status, is_mock)
+                                    owned_until, is_occupant, is_mock)
   seed/source/tenancy_history.tsv   optional: former tenants (apartment_code, tenant_surname,
                                     tenant_name, rented_from, rented_until, is_mock)
   seed/source/maintenance.tsv       maintenance type, name, phone numbers
@@ -33,24 +33,29 @@ TABLE_COLUMNS = {
     "admins": ["admin_key", "admin_name", "admin_surname", "is_active", "telegram_username",
                "telegram_user_id", "is_mock"],
     "apartments": ["apartment_key", "apartment_code", "owner_name", "owner_surname", "tenant_name",
-                   "tenant_surname", "percentage_contribution", "owner_telegram_username",
+                   "tenant_surname", "cost_contribution", "apartment_status", "owner_telegram_username",
                    "tenant_telegram_username", "is_mock"],
-    "owners": ["owner_key", "name", "surname", "related_apartment", "apartment_status", "is_occupant",
+    "owners": ["owner_key", "name", "surname", "related_apartment", "is_occupant",
                "ownership_share", "is_current_owner", "owned_from", "owned_until", "telegram_user_id",
                "is_mock"],
-    "tenants": ["tenant_key", "name", "surname", "related_apartment", "apartment_status",
+    "tenants": ["tenant_key", "name", "surname", "related_apartment",
                 "is_current_tenant", "rented_from", "rented_until", "telegram_user_id", "is_mock"],
     "invoice_types": ["invoice_key", "issuer", "invoice_type", "bill_type", "is_mock"],
     "costs": ["cost_key", "month", "issuer", "total_amount", "issued_date", "invoice_type", "is_mock",
               "source_file", "recorded_at", "recorded_by"],
+    "apartment_costs": ["cost_key", "month", "year", "apartment_code", "occupant_name", "cost_name", "cost_amount",
+                        "amount_tenant", "amount_owner", "is_mock"],
+    "apartment_total_costs": ["total_key", "month", "year", "apartment_code", "occupant_name", "total_cost_amount",
+                              "amount_tenant", "amount_owner", "is_mock"],
     "maintenance_companies": ["company_key", "maintenance_type", "name", "phone_1", "phone_2", "is_mock"],
 }
 
-# closed:   not rented and the owner asked to close the heating (gas); counts half of its percentage
+# closed:   not rented and the owner asked to close the heating (gas); counts half of its cost contribution
 # empty:    nobody lives there, neither the owner nor a tenant
 # rented:   a tenant lives there
 # resident: the owner lives there
-STATUSES = ("closed", "empty", "rented", "resident")
+# not_contributing: pays nothing; its costs are shared by the other apartments
+STATUSES = ("closed", "empty", "not_contributing", "rented", "resident")
 
 # Invoice types: (invoice type, issuer, bill type used by the bot, issuer is invented)
 INVOICE_TYPES = [
@@ -132,8 +137,9 @@ def parse_owner(raw: str) -> tuple[str, str, Decimal]:
     return surname, name, share
 
 
-def percentage(thousandths: str) -> Decimal:
-    return (Decimal(thousandths) / 10).quantize(Decimal("0.01"))
+def cost_contribution(thousandths: str) -> int:
+    """The apartment's share of the common costs, in thousandths (whole numbers adding up to 1000)."""
+    return int(thousandths)
 
 
 def mock_first_name(surname: str) -> str:
@@ -243,8 +249,9 @@ def build_tables(source_dir: Path, expenses_dir: Path) -> dict[str, list[dict]]:
         first = rows[0]
         tenant_surname = (first.get("tenant_surname") or "").strip()
         tenant_name = mock_first_name(tenant_surname) if tenant_surname else ""
-        status = "rented" if tenant_surname else STATUS_OVERRIDES.get(code, "resident")
-        status_is_mock = status in ("empty", "closed")
+        given_status = (first.get("apartment_status") or "").strip()
+        status = given_status or ("rented" if tenant_surname else STATUS_OVERRIDES.get(code, "resident"))
+        status_is_mock = code in STATUS_OVERRIDES and not given_status and not tenant_surname
         surname, name, _ = parse_owner(first["owner"])
         is_admin = (surname.casefold(), name.casefold()) == admin_person
         owner_username = admin_source["telegram_username"] if is_admin else f"mock_owner_{latin_code(code)}"
@@ -253,7 +260,7 @@ def build_tables(source_dir: Path, expenses_dir: Path) -> dict[str, list[dict]]:
             "apartment_key": surrogate_key(code), "apartment_code": code,
             "owner_name": name, "owner_surname": surname,
             "tenant_name": tenant_name, "tenant_surname": tenant_surname,
-            "percentage_contribution": percentage(first["thousandths"]),
+            "cost_contribution": cost_contribution(first["thousandths"]), "apartment_status": status,
             "owner_telegram_username": owner_username, "tenant_telegram_username": tenant_username,
             "is_mock": bool(tenant_surname) or not is_admin,
         })
@@ -266,16 +273,16 @@ def build_tables(source_dir: Path, expenses_dir: Path) -> dict[str, list[dict]]:
             if not until:
                 raise ValueError(f"Former owner {o_surname} of apartment {code} needs an owned_until date")
             records.append((o_surname, o_name, share, parse_date(row.get("owned_from"), f"{code} owned_from"), until,
-                            (row.get("apartment_status") or "resident").strip(), parse_flag(row.get("is_mock"), False)))
+                            parse_flag(row.get("is_occupant"), False), parse_flag(row.get("is_mock"), False)))
         for row in rows:
             o_surname, o_name, share = parse_owner(row["owner"])
             records.append((o_surname, o_name, share, parse_date(row.get("owned_from"), f"{code} owned_from"), "",
-                            status, status_is_mock))
-        for o_surname, o_name, share, since, until, o_status, o_mock in records:
+                            status == "resident", status_is_mock))
+        for o_surname, o_name, share, since, until, o_occupant, o_mock in records:
             period = assign_period(owner_periods, o_surname.casefold(), o_name.casefold(), code)
             owners.append({
                 "owner_key": surrogate_key(o_surname, o_name, code, period), "name": o_name, "surname": o_surname,
-                "related_apartment": code, "apartment_status": o_status, "is_occupant": o_status == "resident",
+                "related_apartment": code, "is_occupant": o_occupant,
                 "ownership_share": share, "is_current_owner": until == "", "owned_from": since, "owned_until": until,
                 "telegram_user_id": admin_id if (o_surname.casefold(), o_name.casefold()) == admin_person else "",
                 "is_mock": o_mock,
@@ -299,7 +306,7 @@ def build_tables(source_dir: Path, expenses_dir: Path) -> dict[str, list[dict]]:
             period = assign_period(tenant_periods, t_surname.casefold(), t_name.casefold(), code)
             tenants.append({
                 "tenant_key": surrogate_key(t_surname, t_name, code, period), "name": t_name, "surname": t_surname,
-                "related_apartment": code, "apartment_status": "rented", "is_current_tenant": until == "",
+                "related_apartment": code, "is_current_tenant": until == "",
                 "rented_from": since, "rented_until": until, "telegram_user_id": "", "is_mock": t_mock,
             })
 
@@ -338,16 +345,17 @@ def build_tables(source_dir: Path, expenses_dir: Path) -> dict[str, list[dict]]:
         })
 
     tables = {"admins": admins, "apartments": apartments, "owners": owners, "tenants": tenants,
-              "invoice_types": invoice_types, "costs": costs, "maintenance_companies": companies}
+              "invoice_types": invoice_types, "costs": costs, "maintenance_companies": companies,
+              "apartment_costs": [], "apartment_total_costs": []}  # no data yet
     validate_tables(tables)
     return tables
 
 
 def validate_tables(tables: dict[str, list[dict]]) -> None:
     """Raise ValueError if the tables are inconsistent."""
-    total = sum(a["percentage_contribution"] for a in tables["apartments"])
-    if total != Decimal("100.00"):
-        raise ValueError(f"The apartments' percentage contributions add up to {total}, not 100.00")
+    total = sum(a["cost_contribution"] for a in tables["apartments"])
+    if total != 1000:
+        raise ValueError(f"The apartments' cost contributions add up to {total}, not 1000")
     for name, rows in tables.items():
         key_column = TABLE_COLUMNS[name][0]
         keys = [row[key_column] for row in rows]
@@ -362,9 +370,11 @@ def validate_tables(tables: dict[str, list[dict]]) -> None:
         unknown = {r["related_apartment"] for r in tables[table]} - codes
         if unknown:
             raise ValueError(f"{table} refer to unknown apartments {sorted(unknown)}")
-    for row in tables["owners"] + tables["tenants"]:
-        if row["apartment_status"] not in STATUSES:
-            raise ValueError(f"Unknown apartment status {row['apartment_status']!r}")
+    for apartment in tables["apartments"]:
+        if apartment["apartment_status"] not in STATUSES:
+            raise ValueError(f"Unknown apartment status {apartment['apartment_status']!r}")
+        if (apartment["apartment_status"] == "rented") != bool(apartment["tenant_surname"]):
+            raise ValueError(f"Apartment {apartment['apartment_code']}: the status 'rented' and a current tenant must go together")
 
     # Owners: only the current ones carry the 100 percent, and nobody is current twice
     for owner in tables["owners"]:
@@ -438,7 +448,7 @@ def main() -> None:
     for name, path in paths.items():
         mock = sum(1 for row in tables[name] if row["is_mock"])
         print(f"{path}: {len(tables[name])} rows ({mock} with invented values)")
-    print("Percentage contributions add up to 100.00.")
+    print("Cost contributions add up to 1000.")
 
 
 if __name__ == "__main__":

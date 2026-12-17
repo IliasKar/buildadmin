@@ -47,6 +47,8 @@ or of one type), in any language, reply with exactly one line: the word {QUERY_M
 The JSON object has the keys "query" ("list_bills" to show the bills, or "total" for the sum), \
 "month" (the month as YYYY-MM, or null) and "invoice_type" (one of: {INVOICE_TYPES_TEXT}; or null). \
 Today's date is @TODAY@. If the user names a month without a year, use the most recent such month that is not in the future.
+- If the user asks who the administrator (or administrators) of the building is now, in any language, reply with exactly one line: \
+the word {QUERY_MARKER}, a space, and a JSON object whose "query" is "list_admins" and whose "month" and "invoice_type" are null, and nothing else.
 Language rules (mandatory):
 1. Detect the language of the user's message.
 2. Reply entirely in that same language. No exceptions.

@@ -58,6 +58,13 @@ def test_llm_failure_in_chat_sends_fallback(offline, monkeypatch):
     assert msg.replies == ["⚠ The assistant is temporarily unavailable. Please try again later."]
 
 
+def test_empty_model_reply_sends_the_unavailable_notice_and_is_not_remembered(offline, monkeypatch):
+    monkeypatch.setattr(assistant, "ask_llm", lambda text, history=None, note=None: "  \n")
+    ctx = make_context({"preferred_language": "English"})
+    msg = FakeMessage("ok thanks")
+    asyncio.run(handlers.handle_message(make_update(msg), ctx))
+    assert msg.replies == ["⚠ The assistant is temporarily unavailable. Please try again later."]
+    assert "chat_history" not in ctx.user_data
 def test_unavailable_notice_uses_stored_language_or_bilingual_default(offline, monkeypatch):
     def boom(text, *args):
         raise RuntimeError("ollama down")
@@ -636,6 +643,15 @@ def test_an_invalid_request_from_the_model_gets_a_clear_message_and_no_query(off
     assert fake_db.calls == []
 
 
+def test_who_is_the_administrator_now(offline, fake_db, monkeypatch):
+    fake_db.admins = [{"admin_name": "Ada", "admin_surname": "Example", "telegram_username": "ada_example", "is_active": True},
+                      {"admin_name": "Old", "admin_surname": "Admin", "telegram_username": "old", "is_active": False}]
+    ask_returns(monkeypatch, 'DATA_QUERY {"query": "list_admins", "month": null, "invoice_type": null}')
+    ctx = make_context({"preferred_language": "Greek"})
+    msg = chat(ctx, "Ποιος είναι ο διαχειριστής της πολυκατοικίας τώρα;")
+    assert msg.replies == ["👤 Ο τρέχων διαχειριστής της πολυκατοικίας:\n\n• Ada Example (@ada_example)"]
+    assert fake_db.calls == [("query", "list_admins", "", None)]
+    assert "DATA_QUERY" not in ctx.user_data["chat_history"]["messages"][1]["text"]
 def test_a_question_during_an_outage_says_the_database_is_not_available(offline, fake_db, monkeypatch):
     fake_db.down = True
     ask_returns(monkeypatch, LIST_SEPTEMBER)

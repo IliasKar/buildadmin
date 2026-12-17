@@ -159,11 +159,11 @@ def test_script_streams_one_transaction_into_the_db_container(fake_docker, seed_
     assert lines[0] == "BEGIN;" and lines[-1] == "COMMIT;"
     truncate = next(line for line in lines if line.startswith("TRUNCATE"))
     assert truncate == "TRUNCATE " + ", ".join(load_order()) + ";"
-    copies = re.findall(r"^COPY (\w+) FROM STDIN WITH \(FORMAT csv, HEADER true\);$", sql, re.M)
+    copies = re.findall(r"^COPY (\w+) \([a-z_0-9,]+\) FROM STDIN WITH \(FORMAT csv, HEADER true\);$", sql, re.M)
     assert copies == load_order()
     assert sql.count("\n\\.\n") == len(load_order())
     for table in seed.TABLE_COLUMNS:  # each file is streamed after its COPY line
-        assert f"COPY {table} FROM STDIN WITH (FORMAT csv, HEADER true);\n{','.join(seed.TABLE_COLUMNS[table])}\nrow-of-{table}\n\\.\n" in sql
+        assert f"COPY {table} ({','.join(seed.TABLE_COLUMNS[table])}) FROM STDIN WITH (FORMAT csv, HEADER true);\n{','.join(seed.TABLE_COLUMNS[table])}\nrow-of-{table}\n\\.\n" in sql
 
 
 def test_script_uses_data_seed_in_the_current_directory_by_default(fake_docker, tmp_path):

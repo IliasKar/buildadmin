@@ -87,9 +87,9 @@ def test_parse_owner_surname_first_with_optional_share(raw, expected):
     assert seed.parse_owner(raw) == expected
 
 
-def test_percentage_from_thousandths():
-    assert seed.percentage("24") == Decimal("2.40") and seed.percentage("97") == Decimal("9.70")
-    assert str(seed.percentage("41")) == "4.10"
+def test_cost_contribution_is_the_thousandths_as_a_whole_number():
+    assert seed.cost_contribution("24") == 24 and seed.cost_contribution("97") == 97
+    assert seed.cost_contribution("41") == 41
 
 
 def test_mock_first_name_is_stable_and_gendered():
@@ -102,18 +102,21 @@ def test_mock_first_name_is_stable_and_gendered():
 # The tables
 # ---------------------------------------------------------------------------
 
+EMPTY_TABLES = {"apartment_costs", "apartment_total_costs"}  # no data yet
+
+
 def test_tables_have_the_declared_columns(source, expenses):
     tables = seed.build_tables(source, expenses)
     assert set(tables) == set(seed.TABLE_COLUMNS)
     for name, rows in tables.items():
-        assert rows and all(set(row) == set(seed.TABLE_COLUMNS[name]) for row in rows)
+        assert (rows or name in EMPTY_TABLES) and all(set(row) == set(seed.TABLE_COLUMNS[name]) for row in rows)
 
 
-def test_apartments_one_row_per_apartment_with_percentages(source, expenses):
+def test_apartments_one_row_per_apartment_with_cost_contributions(source, expenses):
     apartments = seed.build_tables(source, expenses)["apartments"]
     assert [a["apartment_code"] for a in apartments] == ["Α1", "Β2", "Ε1", "Ε2"]
-    assert [str(a["percentage_contribution"]) for a in apartments] == ["25.00", "30.00", "20.00", "25.00"]
-    assert sum(a["percentage_contribution"] for a in apartments) == Decimal("100.00")
+    assert [a["cost_contribution"] for a in apartments] == [250, 300, 200, 250]
+    assert sum(a["cost_contribution"] for a in apartments) == 1000
 
 
 def test_co_owned_apartment_has_both_owners_with_shares(source, expenses):
@@ -132,18 +135,38 @@ def test_person_owning_two_apartments_gets_two_ownership_records(source, expense
 
 
 def test_status_rules(source, expenses):
-    owners = {o["related_apartment"]: o for o in seed.build_tables(source, expenses)["owners"]}
-    assert owners["Α1"]["apartment_status"] == "rented" and owners["Α1"]["is_occupant"] is False
-    assert owners["Ε1"]["apartment_status"] == "resident" and owners["Ε1"]["is_occupant"] is True
+    tables = seed.build_tables(source, expenses)
+    status = {a["apartment_code"]: a["apartment_status"] for a in tables["apartments"]}
+    owners = {o["related_apartment"]: o for o in tables["owners"]}
+    assert status["Α1"] == "rented" and owners["Α1"]["is_occupant"] is False
+    assert status["Ε1"] == "resident" and owners["Ε1"]["is_occupant"] is True
     # E2 is one of the two invented statuses
-    assert owners["Ε2"]["apartment_status"] == "closed" and owners["Ε2"]["is_mock"] is True
+    assert status["Ε2"] == "closed" and owners["Ε2"]["is_mock"] is True and owners["Ε2"]["is_occupant"] is False
     assert owners["Ε1"]["is_mock"] is False
+    assert "apartment_status" not in owners["Ε1"] and "apartment_status" not in tables["tenants"][0]
+def test_the_status_can_be_set_in_the_source_file_including_not_contributing(source, expenses):
+    text = APARTMENTS_TSV.replace("thousandths\n", "thousandths\tapartment_status\n").replace("\t200\n", "\t200\tnot_contributing\n")
+    text = "\n".join(line if i == 0 or line.endswith("not_contributing") else line + "\t" for i, line in enumerate(text.splitlines())) + "\n"
+    (source / "apartments.tsv").write_text(text, encoding="utf-8")
+    status = {a["apartment_code"]: a["apartment_status"] for a in seed.build_tables(source, expenses)["apartments"]}
+    assert status["Ε1"] == "not_contributing" and status["Α1"] == "rented" and status["Ε2"] == "closed"
+def test_an_unknown_status_or_rented_without_a_tenant_is_refused(source, expenses):
+    for bad in ("sleeping", "rented"):
+        text = APARTMENTS_TSV.replace("thousandths\n", "thousandths\tapartment_status\n")
+        text = "\n".join(line + ("\t" + bad if line.startswith("E1") else "\t") if i else line for i, line in enumerate(text.splitlines())) + "\n"
+        (source / "apartments.tsv").write_text(text, encoding="utf-8")
+        with pytest.raises(ValueError, match="Unknown apartment status" if bad == "sleeping" else "must go together"):
+            seed.build_tables(source, expenses)
+def test_a_former_owner_is_an_occupant_only_when_the_history_file_says_so(source, expenses):
+    add_history(source, owners="A1\tOLD OWNER\t2020-01-01\t2022-01-01\ttrue\tfalse\nA1\tOLDER OWNER\t2018-01-01\t2019-01-01\t\tfalse\n")
+    former = {o["surname"]: o for o in seed.build_tables(source, expenses)["owners"] if not o["is_current_owner"]}
+    assert former["OLD"]["is_occupant"] is True and former["OLDER"]["is_occupant"] is False
 
 
 def test_tenants_only_where_the_source_names_one_and_first_names_are_invented(source, expenses):
     tables = seed.build_tables(source, expenses)
     assert sorted(t["related_apartment"] for t in tables["tenants"]) == ["Α1", "Β2"]
-    assert all(t["is_mock"] and t["name"] and t["apartment_status"] == "rented" for t in tables["tenants"])
+    assert all(t["is_mock"] and t["name"] for t in tables["tenants"])
     (a1,) = by(tables["apartments"], "apartment_code", "Α1")
     assert (a1["tenant_surname"], a1["tenant_name"] != "") == ("TENANTOS", True)
     (e1,) = by(tables["apartments"], "apartment_code", "Ε1")
@@ -241,9 +264,9 @@ def test_unreadable_saved_bills_are_skipped(source, expenses):
 # Validation and writing
 # ---------------------------------------------------------------------------
 
-def test_percentages_must_add_up_to_100(source, expenses):
+def test_cost_contributions_must_add_up_to_1000(source, expenses):
     (source / "apartments.tsv").write_text(APARTMENTS_TSV.replace("\t200\n", "\t190\n"), encoding="utf-8")
-    with pytest.raises(ValueError, match="not 100.00"):
+    with pytest.raises(ValueError, match="not 1000"):
         seed.build_tables(source, expenses)
 
 
@@ -271,7 +294,7 @@ def test_csv_files_have_headers_empty_nulls_and_lowercase_booleans(source, expen
         assert rows[0] == seed.TABLE_COLUMNS[name] and len(rows) == len(tables[name]) + 1
     with open(paths["apartments"], newline="", encoding="utf-8") as f:
         e1 = next(r for r in csv.DictReader(f) if r["apartment_code"] == "Ε1")
-    assert e1["tenant_name"] == "" and e1["percentage_contribution"] == "20.00" and e1["is_mock"] in ("true", "false")
+    assert e1["tenant_name"] == "" and e1["cost_contribution"] == "200" and e1["is_mock"] in ("true", "false")
 
 
 def test_main_stops_without_source_files(monkeypatch, tmp_path):
@@ -294,7 +317,7 @@ def schema_columns():
         columns = []
         for line in body.splitlines():
             line = line.strip()
-            match = re.match(r"([a-z_0-9]+)\s+(char|text|boolean|bigint|numeric|date|timestamptz)", line)
+            match = re.match(r"([a-z_0-9]+)\s+(char|text|boolean|bigint|smallint|integer|numeric|date|timestamptz)", line)
             if match:
                 columns.append(match.group(1))
         tables[name] = columns
@@ -313,7 +336,7 @@ def test_schema_tables_are_declared_after_the_tables_they_reference():
         for referenced in re.findall(r"REFERENCES (\w+)", body):
             references += 1
             assert order.index(referenced) < order.index(table), (table, referenced)
-    assert references == 3  # owners and tenants to apartments, costs to invoice_types
+    assert references == 6  # owners, tenants, apartment_costs, apartment_total_costs to apartments; costs, apartment_costs to invoice_types
 
 
 # ---------------------------------------------------------------------------
@@ -322,7 +345,7 @@ def test_schema_tables_are_declared_after_the_tables_they_reference():
 
 def add_history(source, owners=None, tenants=None):
     if owners:
-        header = "apartment_code\towner\towned_from\towned_until\tapartment_status\tis_mock\n"
+        header = "apartment_code\towner\towned_from\towned_until\tis_occupant\tis_mock\n"
         (source / "ownership_history.tsv").write_text(header + owners, encoding="utf-8")
     if tenants:
         header = "apartment_code\ttenant_surname\ttenant_name\trented_from\trented_until\tis_mock\n"
@@ -397,10 +420,6 @@ def test_dates_must_be_valid_and_in_order(source, expenses):
         seed.build_tables(source, expenses)
 
 
-def test_unknown_status_in_history_is_rejected(source, expenses):
-    add_history(source, owners="E1\tOLD OWNER\t2018-05-01\t2024-12-31\tsleeping\tfalse\n")
-    with pytest.raises(ValueError, match="Unknown apartment status"):
-        seed.build_tables(source, expenses)
 
 
 def test_former_tenant_keeps_a_row_and_the_current_tenant_is_flagged(source, expenses):
@@ -481,3 +500,9 @@ def test_the_invoice_types_the_bot_knows_are_the_ones_the_seed_creates():
     from buildadmin import config
     assert config.INVOICE_TYPE_BILL_TYPE == {name: bill_type for name, _, bill_type, _ in seed.INVOICE_TYPES}
     assert config.INVOICE_TYPE_NAMES == tuple(name for name, *_ in seed.INVOICE_TYPES)
+
+
+def test_the_allocation_tables_are_written_as_header_only_files(source, expenses, tmp_path):
+    paths = seed.write_tables(seed.build_tables(source, expenses), tmp_path / "out")
+    for name in EMPTY_TABLES:
+        assert paths[name].read_text(encoding="utf-8") == ",".join(seed.TABLE_COLUMNS[name]) + "\n"

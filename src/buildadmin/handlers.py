@@ -141,6 +141,11 @@ async def answer_chat(update: Update, context: ContextTypes.DEFAULT_TYPE, user_t
     reply = await asyncio.to_thread(
         chat_reply, user_text, lang, recall(context.user_data),
         pending["bill"] if pending else None, queued)
+    if not reply.strip():
+        # The model sometimes spends its tokens and returns no text; Telegram rejects an empty message.
+        logger.warning("Empty chat reply from the model for user_id=%s", update.effective_user.id)
+        await update.message.reply_text(unavailable_text(context.user_data))
+        return
     if looks_like_query(reply):
         reply = await answer_data_query(reply, lang)
     remember(context.user_data, user_text, reply)

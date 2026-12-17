@@ -61,6 +61,7 @@ class FakeDb:
     def __init__(self):
         from buildadmin import config
         self.costs = {}
+        self.admins = []  # dicts with admin_name, admin_surname, telegram_username, is_active
         self.down = False
         self.calls = []
         self._invoice_type_of = {bill_type: name for name, bill_type in config.INVOICE_TYPE_BILL_TYPE.items()}
@@ -104,6 +105,9 @@ class FakeDb:
         self.calls.append(("query", spec.query, spec.month, spec.invoice_type))
         if self.down:
             raise self._unavailable()
+        if spec.query == "list_admins":
+            admins = [a for a in self.admins if a["is_active"]]
+            return db.QueryResult(count=len(admins), total=Decimal(0), rows=[], admins=admins)
         matching = sorted(
             ((key, row) for key, row in self.costs.items()
              if row["month"] == spec.month and spec.invoice_type in (None, row["invoice_type"])),
